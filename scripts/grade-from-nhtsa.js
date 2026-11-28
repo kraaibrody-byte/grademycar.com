@@ -23,6 +23,7 @@ const path = require('path');
 const { MODELS, FIRST_YEAR, LAST_YEAR, salesFor } = require('./nhtsa-models');
 const { GROUP_NAMES } = require('./fetch-nhtsa');
 const { KEYS: THEMES, ISSUE_THEMES, dominantSub } = require('../issue-themes');
+const { attrs, variants } = require('../engine-key');
 
 const args = process.argv.slice(2);
 const CACHE = path.resolve(args.find(a => !a.startsWith('--')) || path.join(__dirname, '..', '..', 'AI', 'nhtsa-cache'));
@@ -50,7 +51,8 @@ const MILEAGE_MIN = 30, MILEAGE_MIN_AGE = 6;
 const SUBS_FILE = path.join(CACHE, 'subcauses.json');
 const SUBCAUSES = fs.existsSync(SUBS_FILE) ? JSON.parse(fs.readFileSync(SUBS_FILE, 'utf8')) : null;
 
-// Engine size of each complaint's car, from its partial VIN (scripts/vin-engines.js).
+// Engine of each complaint's car, from its partial VIN (scripts/vin-engines.js), told
+// apart by size, turbo, diesel, hybrid and engine code (engine-key.js).
 // Used for the engine callout: when one engine of a model year draws far more of its
 // engine complaints than its share of the cars, the app says so (it doesn't change the
 // grade). Sales by engine aren't published, so an engine's share of the cars is
@@ -60,8 +62,16 @@ const VINS_FILE = path.join(CACHE, 'vins.json'), DECODE_FILE = path.join(CACHE, 
 const ENGINE_OF = (() => {
   if (!fs.existsSync(VINS_FILE) || !fs.existsSync(DECODE_FILE)) return null;
   const vins = JSON.parse(fs.readFileSync(VINS_FILE, 'utf8')), dec = JSON.parse(fs.readFileSync(DECODE_FILE, 'utf8'));
-  const out = new Map();
-  for (const [id, p] of Object.entries(vins)) if (dec[p]?.l) out.set(Number(id), dec[p].l);
+  if (Object.values(dec).some(d => 'l' in d)) {
+    console.error('vin-decode.json has decodes from before engine-key.js: run scripts/vin-engines.js again');
+    process.exit(1);
+  }
+  const byPattern = new Map(), out = new Map();
+  for (const [id, p] of Object.entries(vins)) {
+    if (!dec[p]) continue;
+    if (!byPattern.has(p)) { const a = attrs(dec[p]); a.sig = [a.l, a.T, a.D, a.H, a.m].join('|'); byPattern.set(p, a); }
+    if (byPattern.get(p).l) out.set(Number(id), byPattern.get(p));
+  }
   return out;
 })();
 const SPLIT = {
@@ -69,7 +79,8 @@ const SPLIT = {
   minEngine: 60,                     // engine complaints with a known engine, for the year
   minHigh: 30,                       // engine complaints for the engine called out
   high: 1.5, spread: 2.5,            // worst engine: 1.5x its share, and 2.5x the best one's ratio
-  minPe: 0.37,                       // only years whose engine grade is B+ or worse
+  none: 1.3,                         // "no engine stands out": every engine under 1.3x its share
+  minPe: 0.37,                       // call one out only when the engine grade is B+ or worse
 };
 const ENGINE_BIT = 1 << GROUP_NAMES.indexOf('engine'), TRANS_BIT = 1 << GROUP_NAMES.indexOf('powertrain');
 
@@ -118,12 +129,28 @@ function readCounts(m, y) {
   const sum = { total: seen.size, themes: {} };
   const themeMiles = {}, themeSubs = {};
   for (const name of GROUP_NAMES) sum[name] = 0;
-  const byEngine = {}; // liters -> [engine complaints, complaints about neither engine nor transmission]
+  // Which engines this model year has (engine-key.js), from all its complaints' VINs
+  const engineOf = (() => {
+    if (m.ev || !ENGINE_OF) return () => null;
+    const mix = new Map();
+    for (const id of seen.keys()) {
+      const a = ENGINE_OF.get(Number(id));
+      if (a) mix.set(a.sig, [a, (mix.get(a.sig)?.[1] || 0) + 1]);
+    }
+    const keyOf = variants([...mix.values()]), keys = new Map();
+    return id => {
+      const a = ENGINE_OF.get(Number(id));
+      if (!a) return null;
+      if (!keys.has(a.sig)) keys.set(a.sig, keyOf(a));
+      return keys.get(a.sig);
+    };
+  })();
+  const byEngine = {}; // engine key -> [engine complaints, complaints about neither engine nor transmission]
   for (const [id, [bits, themes]] of seen) {
     GROUP_NAMES.forEach((name, i) => { if (bits & (1 << i)) sum[name]++; });
-    const l = !m.ev && ENGINE_OF?.get(Number(id));
-    if (l) {
-      const e = (byEngine[l] ||= [0, 0]);
+    const ek = engineOf(id);
+    if (ek) {
+      const e = (byEngine[ek] ||= [0, 0]);
       if (bits & ENGINE_BIT) e[0]++;
       else if (!(bits & TRANS_BIT)) e[1]++;
     }
@@ -170,20 +197,24 @@ function readCounts(m, y) {
   return sum;
 }
 
-// Engine callout for one model year, or null when no engine stands out clearly.
-// "1.6:179:73:41,2.0:47:19:41,2.5:19:2:13" = per engine (most common first): liters,
-// 100 x (share of engine complaints / share of cars), % of engine complaints, % of cars.
+// Engine callout for one model year:
+//  "1.6/T:179:73:41,2.0:47:19:41,2.5:19:2:13" when one engine clearly stands out. Per
+//    engine (most common first): its key (engine-key.js), 100 x (share of engine
+//    complaints / share of cars), % of engine complaints, % of cars.
+//  "none" when there's enough data to tell and no engine has much more than its share.
+//  null when there's one engine, too few complaints, or a gap too unclear to say either.
 function engineSplit(byEngine) {
   const all = Object.values(byEngine).reduce((s, [, f]) => s + f, 0);
   const valid = Object.entries(byEngine).filter(([, [, f]]) => f >= SPLIT.minFleet && f / all >= SPLIT.minFleetShare);
   if (valid.length < 2) return null;
   const E = valid.reduce((s, [, [e]]) => s + e, 0), F = valid.reduce((s, [, [, f]]) => s + f, 0);
   if (E < SPLIT.minEngine) return null;
-  const list = valid.map(([l, [e, f]]) => ({ l, e, ratio: (e / E) / (f / F), es: e / E, fs: f / F }));
+  const list = valid.map(([k, [e, f]]) => ({ k, e, ratio: (e / E) / (f / F), es: e / E, fs: f / F }));
   const hi = list.reduce((a, b) => (b.ratio > a.ratio ? b : a)), lo = list.reduce((a, b) => (b.ratio < a.ratio ? b : a));
+  if (hi.ratio < SPLIT.none) return 'none';
   if (hi.ratio < SPLIT.high || hi.e < SPLIT.minHigh || hi.ratio < SPLIT.spread * lo.ratio) return null;
   return list.sort((a, b) => b.fs - a.fs)
-    .map(x => `${x.l}:${Math.round(100 * x.ratio)}:${Math.round(100 * x.es)}:${Math.round(100 * x.fs)}`).join(',');
+    .map(x => `${x.k}:${Math.round(100 * x.ratio)}:${Math.round(100 * x.es)}:${Math.round(100 * x.fs)}`).join(',');
 }
 
 // Percentile of v within sorted ascending array (0 = best/lowest rate)
@@ -249,7 +280,10 @@ for (const m of MODELS) {
   if (!mine.length) { console.warn('no data:', m.key); continue; }
   const years = {};
   for (const r of mine) {
-    const engines = r.pe >= SPLIT.minPe ? engineSplit(r.c.byEngine) : null;
+    // A standout engine is only called out when the engine grade isn't already good;
+    // "none" is said whatever the grade
+    const split = engineSplit(r.c.byEngine);
+    const engines = split === 'none' || (split && r.pe >= SPLIT.minPe) ? split : null;
     years[r.y] = {
       engine: letter(r.pe), transmission: letter(r.pt), overall: letter(r.ps),
       complaints: r.c.total, engineComplaints: m.ev ? r.c.evdrive : r.c.engine, transComplaints: r.c.powertrain,
@@ -294,10 +328,12 @@ if (REPORT) {
   }
   if (!ENGINE_OF) console.log('\nNo engine callouts: run scripts/vin-engines.js first');
   else {
-    const calls = Object.entries(out).flatMap(([k, v]) => Object.entries(v.years).filter(([, g]) => g.engines).map(([y, g]) => [k, y, g]));
-    console.log(`\nEngine callouts: ${calls.length} model years (liters: x share of cars, % of engine complaints / % of cars)`);
+    const all = Object.entries(out).flatMap(([k, v]) => Object.entries(v.years).filter(([, g]) => g.engines).map(([y, g]) => [k, y, g]));
+    const calls = all.filter(([, , g]) => g.engines !== 'none');
+    console.log(`\n"No engine stands out": ${all.length - calls.length} model years`);
+    console.log(`Engine callouts: ${calls.length} model years (engine: x share of cars, % of engine complaints / % of cars)`);
     for (const [k, y, g] of calls) {
-      const parts = g.engines.split(',').map(s => { const [l, x, es, fs] = s.split(':'); return `${l}L ${(x / 100).toFixed(2)}x (${es}/${fs}%)`; });
+      const parts = g.engines.split(',').map(s => { const [ek, x, es, fs] = s.split(':'); return `${ek} ${(x / 100).toFixed(2)}x (${es}/${fs}%)`; });
       console.log(`${k.padEnd(28)} ${y} engine ${g.engine.padEnd(2)} | ${parts.join('  ')}`);
     }
   }

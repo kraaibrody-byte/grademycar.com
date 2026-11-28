@@ -92,6 +92,14 @@ h1{font-size:32px;line-height:1.05;margin:8px 0 9px;letter-spacing:-1.5px;color:
 .engine-note{margin-top:8px;font-size:12px;line-height:1.45;padding:8px 10px;border-radius:10px;background:var(--bg);color:var(--ink)}
 .engine-note.bad{background:#FFF7ED;color:#7C2D12}
 .engine-note.good{background:#ECFDF5;color:#065F46}
+.engine-pick{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:8px}
+.engine-chip{font:inherit;font-size:12px;font-weight:700;min-height:32px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.engine-chip.on{border-color:var(--blue);background:var(--blue);color:#fff}
+.engine-chip.scan{border-style:dashed;color:var(--blue)}
+.engine-msg{margin-top:8px;font-size:12px;line-height:1.45;color:var(--ink)}
+.engine-vin{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.engine-vin input{font:inherit;font-size:13px;width:190px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;text-transform:uppercase}
+.engine-vin button{font:inherit;font-size:12px;font-weight:700;padding:7px 12px;border:0;border-radius:10px;background:var(--blue);color:#fff;cursor:pointer}
 /* "Why this grade?" panel */
 .why-link{display:inline-block;margin-top:8px;border:0;background:none;color:var(--blue);font-weight:700;font-size:12px;cursor:pointer;padding:4px}
 .why{margin-top:10px;text-align:left;background:var(--bg);border-radius:13px;padding:12px 14px;font-size:12px;line-height:1.5;color:var(--ink)}
@@ -917,6 +925,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
 
 <!-- Firebase compat SDK (cdnjs — required for preview CSP) -->
 <script src="/issue-themes.js"></script>
+<script src="/engine-key.js"></script>
+<script src="/vin-scan.js"></script>
 <script src="/nhtsa-lookup.js"></script>
 <script src="/share-card.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.13.0/firebase-app-compat.min.js"></script>
@@ -966,7 +976,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.11.26';
+const APP_VERSION='2026.11.28';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1941,6 +1951,19 @@ function pickModelOption(sel, nhtsaModel, trim){
   if(hit){ sel.value=hit; return true; }
   return false;
 }
+// A full VIN decoded into the car it describes, or null if NHTSA can't tell. Throws when
+// NHTSA can't be reached. engineData = its engine fields, matched against the engine
+// callout's engines (engine-key.js).
+async function decodeVin(vin){
+  const r=await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`);
+  if(!r.ok) throw new Error('lookup failed');
+  const v=(await r.json()).Results?.[0]||{};
+  const codes=String(v.ErrorCode||'').split(',').map(s=>s.trim());
+  if(!v.Make||!v.Model||!v.ModelYear) return null;
+  return {vin, year:String(v.ModelYear), make:String(v.Make).toLowerCase(), model:v.Model, trim:v.Trim||'',
+          engine:engineText(v), drive:driveText(v.DriveType), checkOk:!codes.includes('1'),
+          engineData:window.GMCEngineKey?GMCEngineKey.data(v):null};
+}
 async function lookupVin(){
   const vin=document.getElementById('vinInput').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(vin.length!==17){ vinHelp(`A VIN has 17 characters. This one has ${vin.length}.`,'err'); return; }
@@ -1949,13 +1972,9 @@ async function lookupVin(){
   btn.disabled=true; btn.textContent='Looking up…';
   vinHelp('Looking up this VIN…');
   try{
-    const r=await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`);
-    if(!r.ok) throw new Error('lookup failed');
-    const v=(await r.json()).Results?.[0]||{};
-    const codes=String(v.ErrorCode||'').split(',').map(s=>s.trim());
-    if(!v.Make||!v.Model||!v.ModelYear){ vinHelp("We couldn't decode that VIN. Double-check it, or pick the car below.",'err'); track('vin_lookup',{ok:false}); return; }
-    vinInfo={vin, year:String(v.ModelYear), make:String(v.Make).toLowerCase(), model:v.Model, trim:v.Trim||'',
-             engine:engineText(v), drive:driveText(v.DriveType), checkOk:!codes.includes('1')};
+    const info=await decodeVin(vin);
+    if(!info){ vinHelp("We couldn't decode that VIN. Double-check it, or pick the car below.",'err'); track('vin_lookup',{ok:false}); return; }
+    vinInfo=info;
     // Fill the dropdowns
     selectValue(document.getElementById('year'),vinInfo.year);
     await makesReady;
@@ -2089,6 +2108,14 @@ async function fetchRecalls(year, make, model){
   }catch(e){ console.warn('[GMC] recalls error:',e); return []; }
 }
 
+// Trim, engine and drive from the VIN, under the car's name on the results screen
+function renderVinLine(vin){
+  const rsub=document.getElementById('rsub');
+  if(vin){
+    rsub.textContent=[vin.trim, vin.engine, vin.drive, 'VIN …'+vin.vin.slice(-6)].filter(Boolean).join(' · ');
+    rsub.classList.remove('hidden');
+  } else { rsub.textContent=''; rsub.classList.add('hidden'); }
+}
 // ── 8. GRADE CHECK (free) ────────────────────────────────────────────────────
 async function checkGrade(){
   const make=document.getElementById('make').value.trim();
@@ -2117,11 +2144,7 @@ async function checkGrade(){
 
     // Render free grades
     document.getElementById('rname').textContent=vehicleName({year,make,model});
-    const rsub=document.getElementById('rsub');
-    if(vin){
-      rsub.textContent=[vin.trim, vin.engine, vin.drive, 'VIN …'+vin.vin.slice(-6)].filter(Boolean).join(' · ');
-      rsub.classList.remove('hidden');
-    } else { rsub.textContent=''; rsub.classList.add('hidden'); }
+    renderVinLine(vin);
     updateSaveBtn();
     setGradeCircle('engineCircle',rating?.engine);
     setGradeCircle('transCircle',rating?.transmission);
@@ -2175,30 +2198,95 @@ function yearRating(modelRating, y, year, yearsData){
           yearGraded:true, complaints:y.n, limited:!!y.l,
           issues:window.GMCIssues?GMCIssues.parseIssues(y.i):[], why:y.x||null, engines:parseEngines(y.g)};
 }
-// Engine callout `g` (engineSplit in scripts/grade-from-nhtsa.js), set only for model
-// years where one engine draws far more than its share of the engine complaints:
-// "1.6:179:73:41,..." per engine = liters, 100 × ratio, % of engine complaints, % of cars.
-// The share of cars is estimated from each engine's share of the other complaints.
+// Engine callout `g` (engineSplit in scripts/grade-from-nhtsa.js):
+//  "1.6/T:179:73:41,..." = a year where one engine draws far more than its share of the
+//    engine complaints. Per engine: its key (engine-key.js: liters, plus turbo, fuel,
+//    hybrid or engine code where same-size engines differ), 100 × ratio, % of engine
+//    complaints, % of cars. The share of cars is estimated from each engine's share of
+//    the other complaints, since sales by engine aren't published.
+//  "none" = checked by engine, and no engine stands out.
 function parseEngines(g){
-  if(!g) return null;
-  const list=String(g).split(',').map(s=>{const [l,x,es,fs]=s.split(':');return {l,ratio:Number(x)/100,es:Number(es),fs:Number(fs)};})
-    .filter(e=>/^\d+\.\d$/.test(e.l)&&e.ratio>=0&&e.fs>0);
-  return list.length>1?list:null;
+  if(!g||!window.GMCEngineKey) return null;
+  if(g==='none') return {none:true};
+  const list=String(g).split(',').map(s=>{const [key,x,es,fs]=s.split(':');return {key,label:GMCEngineKey.label(key),ratio:Number(x)/100,es:Number(es),fs:Number(fs)};})
+    .filter(e=>e.label&&e.ratio>=0&&e.fs>0);
+  return list.length>1?{list}:null;
 }
-// "1.6" from the decoded VIN's engine text ("1.6L 4-cyl turbo"), the same rounding as `g`
-function vinLiters(vin){ const m=String(vin?.engine||'').match(/^(\d+\.\d)L/); return m?m[1]:null; }
-function engineCalloutHtml(rating, vin, year, model){
-  const list=rating?.engines; if(!list) return '';
+// The year's engine this car has: the one picked by hand, else the one its VIN decodes to
+function chosenEngine(list, v){
+  if(v?.pickedEngine) return list.find(e=>e.key===v.pickedEngine)||null;
+  const key=v?.vin?.engineData?GMCEngineKey.match(list.map(e=>e.key),v.vin.engineData):null;
+  return key?list.find(e=>e.key===key):null;
+}
+function engineNoteHtml(list, mine, cars){
+  const worst=list.reduce((a,b)=>b.ratio>a.ratio?b:a), w=esc(worst.label);
+  if(!mine) return `<div class="engine-note">Engine matters for this year: the <b>${w}</b> is an estimated ${worst.fs}% of ${cars} but has <b>${worst.es}% of their engine complaints</b>. Which engine does this car have?</div>`;
+  const name=`<b>${esc(mine.label)}</b>`;
+  if(mine.ratio>=1.5) return `<div class="engine-note bad">This car's ${name} engine is an estimated ${mine.fs}% of ${cars} but has <b>${mine.es}% of their engine complaints</b>. Ask for proof of engine repairs and recall work.</div>`;
+  if(mine.ratio<=0.67) return `<div class="engine-note good">Good news: this car's ${name} engine is an estimated ${mine.fs}% of ${cars} but has only <b>${mine.es}% of their engine complaints</b>. ${worst.es>=50?`Most come from the ${w}.`:`The ${w} has the most for its share.`}</div>`;
+  return `<div class="engine-note">This car's ${name} engine has about its share of the engine complaints: ${mine.es}%, for an estimated ${mine.fs}% of ${cars}.</div>`;
+}
+// Under the grade: the engine note, then (flagged years) a row to pick this car's engine,
+// with "Not sure? Scan VIN" when we don't have its VIN yet
+function engineCalloutHtml(rating, v, year, model){
+  const e=rating?.engines; if(!e) return '';
+  if(e.none) return `<div class="engine-note">We checked by engine: no engine stands out this year.</div>`;
   const cars=`${esc(year)} ${esc(displayModel(model))}s`;
-  const worst=list.reduce((a,b)=>b.ratio>a.ratio?b:a);
-  const mine=vin?list.find(e=>e.l===vinLiters(vin)):null;
-  if(mine){
-    if(mine.ratio>=1.5) return `<div class="engine-note bad">This car's <b>${mine.l}L</b> engine is about ${mine.fs}% of ${cars} but has <b>${mine.es}% of their engine complaints</b>. Ask for proof of engine repairs and recall work.</div>`;
-    if(mine.ratio<=0.67) return `<div class="engine-note good">Good news: this car's <b>${mine.l}L</b> engine is about ${mine.fs}% of ${cars} but has only <b>${mine.es}% of their engine complaints</b>. ${worst.es>=50?`Most come from the ${worst.l}L.`:`The ${worst.l}L has the most for its share.`}</div>`;
-    return `<div class="engine-note">This car's <b>${mine.l}L</b> engine has about its share of the engine complaints: ${mine.es}%, for about ${mine.fs}% of ${cars}.</div>`;
+  const mine=chosenEngine(e.list, v);
+  const chips=e.list.map(x=>`<button type="button" class="engine-chip${mine?.key===x.key?' on':''}" aria-pressed="${mine?.key===x.key}" data-key="${esc(x.key)}" onclick="pickEngine(this.dataset.key)">${esc(x.label)}</button>`).join('');
+  const scan=v?.vin?'':`<button type="button" class="engine-chip scan" onclick="scanVinForEngine()">Not sure? Scan VIN</button>`;
+  return `<div id="engineCallout">${engineNoteHtml(e.list,mine,cars)}<div class="engine-pick" role="group" aria-label="Which engine does this car have?">${chips}${scan}</div><div class="engine-msg hidden" id="engineMsg"></div></div>`;
+}
+function rerenderEngineCallout(){
+  const el=document.getElementById('engineCallout'), v=currentVehicle;
+  if(el&&v) el.outerHTML=engineCalloutHtml(v.rating,v,v.year,v.model);
+}
+function engineEventProps(extra){
+  const v=currentVehicle||{};
+  return {make:v.make,model:v.model,year:String(v.year),...extra};
+}
+function pickEngine(key){
+  if(!currentVehicle) return;
+  currentVehicle.pickedEngine=key;
+  rerenderEngineCallout();
+  track('engine_pick',engineEventProps({engine:key}));
+}
+function showEngineMsg(html){
+  const el=document.getElementById('engineMsg'); if(!el) return;
+  el.innerHTML=html; el.classList.toggle('hidden',!html);
+}
+// Scan opens the camera where there is one; typing the VIN is always offered too,
+// for desktops, a cancelled scan or a barcode that won't read
+function scanVinForEngine(){
+  track('engine_scan_open',engineEventProps({camera:!!window.GMCScanVin?.supported()}));
+  showEngineMsg(`<div class="engine-vin"><input id="engineVin" maxlength="17" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Or type the VIN" aria-label="VIN"><button type="button" onclick="engineFromVin(document.getElementById('engineVin').value)">Check</button></div>`);
+  if(window.GMCScanVin?.supported()) GMCScanVin(vin=>engineFromVin(vin));
+  else document.getElementById('engineVin')?.focus();
+}
+async function engineFromVin(raw){
+  const cv=currentVehicle; if(!cv) return;
+  const vin=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const retry=`<div class="engine-vin"><input id="engineVin" maxlength="17" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="17-character VIN" aria-label="VIN" value="${esc(vin)}"><button type="button" onclick="engineFromVin(document.getElementById('engineVin').value)">Check</button></div>`;
+  if(vin.length!==17||/[IOQ]/.test(vin)) return showEngineMsg(`A VIN has 17 characters and never uses I, O or Q.${retry}`);
+  showEngineMsg('Looking up this VIN…');
+  try{
+    const info=await decodeVin(vin);
+    if(currentVehicle!==cv) return;
+    if(!info) return showEngineMsg(`We couldn't decode that VIN. Double-check it, or pick the engine above.${retry}`);
+    if(info.year!==String(cv.year)||info.make!==String(cv.make).toLowerCase()){
+      track('engine_scan',engineEventProps({matched:false,other_car:true}));
+      return showEngineMsg(`That VIN is a ${esc(info.year)} ${esc(displayMake(info.make))} ${esc(info.model)}, not this car.${retry}`);
+    }
+    vinInfo=info; cv.vin=info; cv.pickedEngine=null;
+    renderVinLine(info);
+    rerenderEngineCallout();
+    const found=!!chosenEngine(cv.rating.engines.list,cv);
+    track('engine_scan',engineEventProps({matched:found}));
+    if(!found) showEngineMsg(`We couldn't tell which of these engines that VIN has${info.engine?` (NHTSA lists ${esc(info.engine)})`:''}. Pick it above if you know it.`);
+  }catch(e){
+    console.warn('[GMC] VIN lookup failed',e);
+    if(currentVehicle===cv) showEngineMsg(`Couldn't reach the VIN service. Check your connection, or pick the engine above.${retry}`);
   }
-  if(vin) return ''; // its engine is one we couldn't split out, so say nothing rather than guess
-  return `<div class="engine-note">Engine matters for this year: the <b>${worst.l}L</b> is about ${worst.fs}% of ${cars} but has <b>${worst.es}% of their engine complaints</b>. Look the car up by VIN to see which engine it has.</div>`;
 }
 function renderGradeSource(rating, year){
   const el=document.getElementById('gradeSource');
@@ -2216,7 +2304,7 @@ function renderGradeSource(rating, year){
     const top=window.GMCIssues?GMCIssues.headlineIssue(rating.issues):null;
     const topMi=top&&rating.why?.mi?.[top.key];
     if(top) html+=`<div class="top-issue">${esc(top.heading)}: <b>${esc(top.label)}</b> (${top.count.toLocaleString()})${top.recall?'<span class="recall-pill">Recall issued</span>':''}${topMi?`<br>Usually reported around <b>${topMi[1]}k miles</b>`:''}</div>`;
-    html+=engineCalloutHtml(rating, currentVehicle?.vin, year, currentVehicle?.model);
+    html+=engineCalloutHtml(rating, currentVehicle, year, currentVehicle?.model);
     html+='<button class="why-link" onclick="toggleWhy()">Why this grade? ›</button>';
   } else if(rating?.source==='nhtsa'){
     const why=Number(year)<2000?`We grade model years from 2000 on`:Number(year)>=new Date().getFullYear()-1?`The ${esc(year)} hasn't been out long enough to grade`:`Not enough ${esc(year)} data`;
@@ -2288,9 +2376,10 @@ function whyHtml(v){
        near.map(y=>`<span class="${y===Number(v.year)?'me':''}">${y} · ${esc(v.yearsData[y].o)}</span>`).join('')+`</span></p>`;
   }
   // Every engine of the callout, so the one line under the grade can be checked
-  if(r.engines){
-    h+=`<p><b>By engine</b> (share of the ${year} ${esc(displayModel(v.model))}'s engine complaints, then of its cars):<span class="yrs">`+
-       r.engines.map(e=>`<span class="${e.l===vinLiters(v.vin)?'me':''}">${e.l}L · ${e.es}% / ${e.fs}%</span>`).join('')+`</span></p>`+
+  if(r.engines?.list){
+    const mine=chosenEngine(r.engines.list,v);
+    h+=`<p><b>By engine</b> (share of the ${year} ${esc(displayModel(v.model))}'s engine complaints, then estimated share of its cars):<span class="yrs">`+
+       r.engines.list.map(e=>`<span class="${e===mine?'me':''}">${esc(e.label)} · ${e.es}% / ${e.fs}%</span>`).join('')+`</span></p>`+
        `<p class="fine">Engines come from the partial VIN NHTSA keeps with each complaint. Sales by engine aren't published, so each engine's share of the cars is estimated from its share of the complaints about anything other than the engine or transmission. The grade itself covers all engines.</p>`;
   }
   h+=`<p class="fine">Grades compare each car only with cars from the same model year, by complaints per 1,000 sold, so they're relative: a C means more complaints than most ${year} cars, not that every one has problems. Sales figures are estimates, and NHTSA mostly hears from owners who had a problem.</p>`;
