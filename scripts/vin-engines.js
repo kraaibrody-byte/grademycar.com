@@ -9,7 +9,9 @@
 //        digit, model year and plant. That's enough to decode the engine about 90% of
 //        the time; the serial number it leaves out doesn't matter.
 // Writes <cacheDir>/vins.json        { odiNumber: "1FMCU0GX*D" } (positions 1-8, then the year)
-//        <cacheDir>/vin-decode.json  { "1FMCU0GX*D": { l: "1.6", c: 4 } }  (l = liters, "" if unknown)
+//        <cacheDir>/vin-decode.json  { "1FMCU0GX*D": { DisplacementL: "1.6", Turbo: "Yes", ... } }
+//        Only vPIC's engine fields (ENGINE_FIELDS), under vPIC's own names, so engine-key.js
+//        reads a cached decode and the app's full-VIN decode the same way.
 //
 // Owners stopped filling in the bulk files' own cylinders/drivetrain fields around 2009,
 // so the VIN is the only engine information left. Patterns are decoded with NHTSA's vPIC
@@ -84,13 +86,9 @@ async function decodeBatch(patterns) {
   }
 }
 
-// Same rule as engineText() in phone.html: the cc figure is the most reliable size
-function liters(x) {
-  const cc = Number(x.DisplacementCC) > 0 ? Number(x.DisplacementCC) / 1000 : null;
-  const l = Number(x.DisplacementL) > 0 ? Number(x.DisplacementL) : null;
-  const v = cc ?? l;
-  return v ? v.toFixed(1) : '';
-}
+const { data: pick, liters } = require('../engine-key');
+// Decodes from before ENGINE_FIELDS (just {l, c}) are asked for again
+const current = d => d && !('l' in d);
 
 (async () => {
   const zips = fs.readdirSync(FLAT).filter(f => /^COMPLAINTS_RECEIVED_.*\.zip$/.test(f)).sort();
@@ -104,17 +102,17 @@ function liters(x) {
   console.log(`Usable VIN for ${n.toLocaleString()} of ${ids.size.toLocaleString()} complaints (${Math.round(100 * n / ids.size)}%) -> ${VINS}`);
 
   const decoded = fs.existsSync(DECODE) ? JSON.parse(fs.readFileSync(DECODE, 'utf8')) : {};
-  const todo = [...new Set(Object.values(vins))].filter(p => !decoded[p]);
+  const todo = [...new Set(Object.values(vins))].filter(p => !current(decoded[p]));
   console.log(`${Object.keys(decoded).length.toLocaleString()} patterns already decoded, ${todo.length.toLocaleString()} to go`);
   const save = () => { fs.writeFileSync(`${DECODE}.tmp`, JSON.stringify(decoded)); fs.renameSync(`${DECODE}.tmp`, DECODE); };
   for (let i = 0; i < todo.length; i += BATCH) {
     const chunk = todo.slice(i, i + BATCH);
     const res = await decodeBatch(chunk);
-    chunk.forEach((p, k) => { decoded[p] = { l: liters(res[k]), c: Number(res[k].EngineCylinders) || 0 }; });
+    chunk.forEach((p, k) => { decoded[p] = pick(res[k]); });
     if ((i / BATCH) % 20 === 19) { save(); console.log(`  ${i + chunk.length}/${todo.length}`); }
     await sleep(200);
   }
   save();
-  const known = Object.values(decoded).filter(d => d.l).length;
+  const known = Object.values(decoded).filter(d => liters(d)).length;
   console.log(`Engine size known for ${known.toLocaleString()} of ${Object.keys(decoded).length.toLocaleString()} patterns -> ${DECODE}`);
 })().catch(e => { console.error(e); process.exit(1); });
