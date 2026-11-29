@@ -24,6 +24,7 @@ that actually did the thing: Firebase Authentication for accounts, Stripe for pa
 | `signup_link_opened` | They opened the emailed sign-in link (the account may or may not be new) |
 | `signup_error` | Auth rejected the attempt (`error_code`) |
 | `unlock_attempt` | They tapped Unlock. Fires before the server answers, including when they have no credits (`out_of_credits` follows) |
+| `paywall_view` | A price was put in front of them. `source` = `buy_screen`, `out_of_credits`, `unlock_button` (the priced Unlock button sent them to checkout) or `index_pricing` (pricing cards scrolled into view). Not a choice of plan |
 | `select_plan`, `begin_checkout` | They picked a plan / were sent to Stripe Checkout. Not a payment |
 | `purchase_returned` | The browser came back from Stripe to the app. Not a payment, can be reloaded |
 
