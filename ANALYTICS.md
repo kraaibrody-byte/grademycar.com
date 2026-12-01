@@ -27,6 +27,7 @@ that actually did the thing: Firebase Authentication for accounts, Stripe for pa
 | `paywall_view` | A price was put in front of them. `source` = `buy_screen`, `out_of_credits`, `unlock_button` (the priced Unlock button sent them to checkout) or `index_pricing` (pricing cards scrolled into view). Not a choice of plan |
 | `select_plan`, `begin_checkout` | They picked a plan / were sent to Stripe Checkout. Not a payment |
 | `purchase_returned` | The browser came back from Stripe to the app. Not a payment, can be reloaded |
+| `extension_store_click` | They clicked a Chrome Web Store link on the homepage. `link_location` = `extension_section` or `footer`. Not an install (installs are only in the Web Store dashboard) |
 
 ## Reliability pages (`/reliability/`, static SEO pages)
 

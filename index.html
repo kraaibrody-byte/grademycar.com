@@ -2137,6 +2137,12 @@
             if (NO_ANALYTICS) { console.debug('[GMC track]', name, p); return; }
             try { logEvent(analytics, name, p); } catch (e) {}
         };
+        // extension_store_click: a click on any Chrome Web Store link (section button or footer)
+        document.addEventListener('click', (e) => {
+            const a = e.target.closest && e.target.closest('a[href*="chromewebstore.google.com"]');
+            if (!a) return;
+            window.gmcTrack('extension_store_click', { link_location: a.closest('footer') ? 'footer' : 'extension_section' });
+        }, true);
         // paywall_view: the pricing cards were actually on screen (same event as phone.html)
         (() => {
             const sec = document.getElementById('pricing');
