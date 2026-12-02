@@ -52,6 +52,8 @@ h3{font-size:16px;margin:18px 0 4px}
 .yr:hover{border-color:currentColor}.yr.lim{opacity:.55}
 .yl{margin:0 0 6px!important}.good-t{color:var(--good)}.bad-t{color:var(--bad)}
 .note{font-size:13px;color:var(--muted);margin-top:8px!important}
+.risk{position:relative;height:10px;border-radius:999px;background:#F1F5F9;margin:4px 0 6px}
+.risk div{position:absolute;top:0;bottom:0;border-radius:999px;background:#FCA5A5}
 .foot{border-top:1px solid var(--line);margin-top:30px;padding:20px 0 40px;font-size:13px;color:var(--muted)}
 .foot a{color:var(--muted)}
 .lede{max-width:760px}
