@@ -303,7 +303,11 @@ function carPage(car, cars) {
   // Per-year grades (NHTSA-graded models only)
   const yearList = Object.entries(car.years || {}).map(([y, g]) => ({ y: +y, ...g })).sort((a, b) => a.y - b.y);
   const solid = yearList.filter(x => !x.l);
-  const best = solid.filter(x => score(x.o) >= 88).map(x => x.y);
+  // "Best years" names at most 3 (highest grade first, then the newest, since shoppers
+  // mostly buy newer); listing every A-range year made Google's snippet a wall of years
+  const bestAll = solid.filter(x => score(x.o) >= 88);
+  const best = [...bestAll].sort((a, b) => score(b.o) - score(a.o) || b.y - a.y).slice(0, 3).map(x => x.y).sort((a, b) => a - b);
+  const bestMore = bestAll.length - best.length;
   const avoid = solid.filter(x => score(x.o) < 58).sort((a, b) => score(a.o) - score(b.o));
   const topIssue = x => headlineIssue(parseIssues(x.i));
   // "2012-2018 (transmission slipping / rough shifting), 2020 (stalling / loss of power)":
@@ -343,7 +347,7 @@ function carPage(car, cars) {
   if (yearList.length) {
     faqs.splice(1, 0,
       [`What are the best years for the ${name}?`, best.length
-        ? `Based on NHTSA owner complaints, the most reliable ${name} model years are ${yearsList(best)}.`
+        ? `Based on NHTSA owner complaints, the most reliable ${name} model years are ${yearsList(best)}${bestMore > 0 ? ` (${bestMore} other year${bestMore > 1 ? 's' : ''} also grade${bestMore > 1 ? '' : 's'} A- or better)` : ''}.${avoid.length ? ` Years to avoid: ${yearsList(avoid.map(x => x.y).sort())}.` : ''}`
         : `No ${name} model year stands out as exceptionally reliable in NHTSA owner complaints. The best-graded years are ${yearsList([...solid].sort((a, b) => score(b.o) - score(a.o)).slice(0, 3).map(x => x.y).sort())}.`],
       [`What ${name} years should I avoid?`, avoid.length
         ? `Based on NHTSA owner complaints, the ${name} years to be most careful with are ${yearsList(avoid.map(x => x.y).sort())}. ${avoid.slice(0, 2).map(x => { const t = topIssue(x); return `The ${x.y} grades ${article(x.o)} ${x.o} overall (${ENG} ${x.e}, ${TRN} ${x.t})${t ? `, and its ${t.heading === 'Most complaints' ? 'most common complaint' : 'top engine/transmission problem'} is ${t.label.toLowerCase()}${t.recall ? ', which a recall covers' : ''}` : ''}.`; }).join(' ')}`
@@ -390,7 +394,10 @@ function carPage(car, cars) {
   const title = yearList.length
     ? `${name} Reliability by Year: Best & Worst Years | GradeMyCar`
     : `${name} Reliability: ${ovr} Grade, Engine ${eng}, Transmission ${trn} | GradeMyCar`;
-  const description = `Is the ${name} reliable? It gets ${article(ovr)} ${ovr} overall: ${eng} ${ENG}, ${trn} ${TRN}${avoid.length ? `. Years to avoid: ${yearsList(avoid.map(x => x.y).sort())}` : ''}${life?.avgLifespan ? `, about ${miles(life.avgLifespan)}-mile lifespan` : ''}. Compare it to other ${seg.plural} and grade any model year free.`;
+  // Lead with what "by year" searchers want: which years to buy and which to avoid
+  const description = yearList.length && (best.length || avoid.length)
+    ? `${best.length ? `Best ${name} years: ${yearsList(best)}. ` : ''}${avoid.length ? `Years to avoid: ${yearsList(avoid.map(x => x.y).sort())}. ` : ''}Overall ${ovr} (${ENG} ${eng}, ${TRN} ${trn}) from NHTSA owner complaints. Grade any model year free.`
+    : `Is the ${name} reliable? It gets ${article(ovr)} ${ovr} overall: ${eng} ${ENG}, ${trn} ${TRN}${life?.avgLifespan ? `, about ${miles(life.avgLifespan)}-mile lifespan` : ''}. Compare it to other ${seg.plural} and grade any model year free.`;
   const jsonld = [
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Reliability Grades', item: `${SITE}/reliability/` },
