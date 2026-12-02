@@ -302,6 +302,7 @@ button.credits-chip{border:0;cursor:pointer}
 .sp-perks{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}
 .sp-perks li{position:relative;padding-left:22px;font-size:13px;color:var(--navy);line-height:1.4}
 .sp-perks li::before{content:'🔒';position:absolute;left:0;top:0;font-size:12px}
+.signup-prompt.guest-save{border-color:#A7F3D0;background:#F0FDF4}
 .signup-prompt .primary{height:44px;font-size:14px}
 .sp-row{display:flex;gap:8px}
 .sp-row input{flex:1;min-width:0;height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px;outline:none;color:var(--ink);background:#fff}
@@ -663,6 +664,9 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <div id="spSub" style="font-size:13px;color:#64748B;margin:2px 0 6px">Free with an account. No card needed.</div>
             <div id="spForm">
               <ul class="sp-perks" id="spPerks"></ul>
+              <!-- First report for signed-out visitors: no form, just a jump to the mileage box (guestFreeAvailable) -->
+              <button class="primary hidden" id="spGuestBtn" onclick="goToGuestReport()">See the full report free</button>
+              <div id="spAuth">
               <!-- Inside Instagram/Facebook: email links open in another browser and Google is blocked,
                    so these visitors sign up with a password right here (signupPromptPassword) -->
               <div class="sp-inapp hidden" id="spInApp">Want one-tap Google instead? Tap <b>⋯</b> at the top of the screen and choose <b>Open in browser</b>.</div>
@@ -682,6 +686,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
               </div>
               <div class="sp-err" id="spErr"></div>
               <span class="sp-more" onclick="signupPromptMore()">Other ways to sign up</span>
+              </div>
             </div>
             <div class="sp-sent hidden" id="spSent"></div>
           </div>
@@ -696,7 +701,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
           <div class="res-card" id="premiumUnlockSection">
             <div class="prem-header">
               <strong style="font-size:14px">Unlock Premium Report</strong>
-              <span class="credit-badge">1 CREDIT</span>
+              <span class="credit-badge" id="creditBadge">1 CREDIT</span>
             </div>
             <!-- Preview of the report's "When problems show up" card (renderRiskTeaser) -->
             <div class="risk-teaser hidden" id="riskTeaser" onclick="document.getElementById('premMileage').focus()"></div>
@@ -971,7 +976,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.11.29';
+const APP_VERSION='2026.12.02';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1481,6 +1486,10 @@ function updateUnlimitedNote(){
   else { note.classList.add('hidden'); }
   document.getElementById('unlockBuyLink').classList.toggle('hidden',!!(currentUser&&hasUnlimited) || !currentUser);
   document.getElementById('freeNote').classList.toggle('hidden',!!currentUser);
+  document.getElementById('freeNote').textContent=guestFreeAvailable()
+    ?'Your first report is free. No account needed.'
+    :"Your first report is free. Create an account and it's on us.";
+  document.getElementById('creditBadge').textContent=guestFreeAvailable()?'FREE':'1 CREDIT';
   setUnlockLabel();
   if(typeof updateBuyBalance==='function') updateBuyBalance();
 }
@@ -1496,7 +1505,7 @@ function setUnlockLabel(){
   const b=document.getElementById('unlockBtn');
   if(!b) return;
   b.disabled=creditsPending();
-  b.textContent=!currentUser?'Sign Up Free & Unlock'
+  b.textContent=!currentUser?(guestFreeAvailable()?'Unlock Free Report':'Sign Up Free & Unlock')
     :creditsPending()?'Adding your credits…'
     :outOfCredits()?`Unlock this report · ${PAYWALL_PRICE}`
     :'Unlock Report';
@@ -1782,11 +1791,70 @@ function gradeParams(){
   const r=currentResult||{};
   return {make:r.make||'',model:r.model||'',year:String(r.year||''),grade:r.grade||'none'};
 }
+// ── FIRST REPORT FREE, NO ACCOUNT ──
+// The report is built on the phone from public data; the account and credit were only
+// a gate, and 96% of visitors left at the sign-up card. So a signed-out visitor's first
+// report opens without an account (one car per browser; the same car can be reopened),
+// and we ask for the account afterwards: save it and get 1 more free report.
+// If storage is blocked the key never sticks, which only means more free reports.
+const GUEST_KEY='gmc_guest_report';
+function guestCarKey(v){ return v?`${v.year}|${v.make}|${v.model}`.toLowerCase():''; }
+function guestFreeAvailable(){
+  if(currentUser) return false;
+  const used=store.get(GUEST_KEY);
+  return !used || used===guestCarKey(currentVehicle);
+}
+function goToGuestReport(){
+  track('signup_prompt_click',Object.assign({source:'post_grade',prompt:'guest_teaser'},gradeParams()));
+  const m=document.getElementById('premMileage');
+  m.scrollIntoView({behavior:'smooth',block:'center'});
+  setTimeout(()=>m.focus({preventScroll:true}),400);
+}
+// Teaser (no form) while the free report is available, the sign-up form otherwise
+function setGuestMode(guest){
+  document.getElementById('spGuestBtn').classList.toggle('hidden',!guest);
+  document.getElementById('spAuth').classList.toggle('hidden',guest);
+  document.getElementById('spSub').textContent=guest?'Free. No account needed.':'Free with an account. No card needed.';
+}
+// The card moves under the report after a guest unlock; this puts it back on the next grade
+let spAnchor=null;
+function signupPromptAnchor(){
+  if(!spAnchor){ spAnchor=document.createComment('signupPrompt home'); document.getElementById('signupPrompt').before(spAnchor); }
+  return spAnchor;
+}
+function signupPromptHome(){
+  const el=document.getElementById('signupPrompt');
+  signupPromptAnchor().after(el);
+  el.classList.remove('guest-save');
+}
+function showGuestSaveCard(){
+  const el=document.getElementById('signupPrompt');
+  signupPromptAnchor();
+  document.getElementById('premiumResults').after(el);
+  el.classList.add('guest-save');
+  setupSignupForm();
+  setGuestMode(false);
+  document.getElementById('spHead').textContent='Save this report';
+  document.getElementById('spSub').textContent='Create a free account to keep it, and get 1 more free report. No card needed.';
+  document.getElementById('spPerks').innerHTML='';
+  el.classList.remove('hidden');
+  saveAfterSignup=currentResult;
+  track('signup_prompt_shown',Object.assign({source:'post_report',prompt:'guest_save'},gradeParams()));
+}
+
 function onGradeShown(found){
   document.getElementById('exampleBanner').classList.toggle('hidden',!showingExample);
+  signupPromptHome();
   const offer=!currentUser && found && !showingExample;
   document.getElementById('signupPrompt').classList.toggle('hidden',!offer);
   if(!offer) return;
+  setupSignupForm();
+  renderSignupPerks();
+  const guest=guestFreeAvailable();
+  setGuestMode(guest);
+  track('signup_prompt_shown',Object.assign({source:'post_grade',prompt:guest?'guest_teaser':'free_report'},gradeParams()));
+}
+function setupSignupForm(){
   document.getElementById('spForm').classList.remove('hidden');
   document.getElementById('spSent').classList.add('hidden');
   document.getElementById('spErr').textContent='';
@@ -1803,8 +1871,6 @@ function onGradeShown(found){
   document.getElementById('spApple').classList.toggle('hidden',!APPLE_SIGNIN);
   const saved=store.get('gmc_link_email');
   if(saved) document.getElementById('spEmail').value=saved;
-  renderSignupPerks();
-  track('signup_prompt_shown',Object.assign({source:'post_grade',prompt:'free_report'},gradeParams()));
 }
 // What the full report adds for THIS car, from its own data, so the offer is concrete.
 // Only lines the car really has are shown (no problem count without NHTSA themes, no
@@ -2352,46 +2418,54 @@ async function unlockPremium(){
   if(!mileage||mileage<0){ toast('Enter the current mileage'); return; }
   if(mileage>1000000){ toast('That mileage looks too high'); return; }
 
-  // Premium requires an account; the credit is spent server-side (same as index.html)
-  if(!currentUser){ openAccount('signup','unlock'); return; }
+  // Signed-out visitors get their first report without an account (guestFreeAvailable);
+  // after that, premium requires an account and the credit is spent server-side
+  const guest=!currentUser;
+  if(guest && !guestFreeAvailable()){ openAccount('signup','unlock'); return; }
 
   const {year,make,model,makeData,rating}=currentVehicle;
   const unlockBtn=document.getElementById('unlockBtn');
-  if(creditsPending()){ toast('Adding your credits, one moment…'); return; }
-  if(outOfCredits()){
-    if(checkoutBusy) return;
-    track('unlock_attempt',{make,model,year:String(year),out_of_credits:true});
-    track('paywall_view',{source:'unlock_button',make,model,year:String(year)});
-    purchaseBundle('starter',unlockBtn);
-    return;
+  if(guest){
+    store.set(GUEST_KEY,guestCarKey(currentVehicle));
+    track('unlock_attempt',{make,model,year:String(year),guest:true});
+    track('unlock_report',{make,model,year:String(year),guest:true,unlimited:false,credit_spent:false,has_price:price>0});
+  }else{
+    if(creditsPending()){ toast('Adding your credits, one moment…'); return; }
+    if(outOfCredits()){
+      if(checkoutBusy) return;
+      track('unlock_attempt',{make,model,year:String(year),out_of_credits:true});
+      track('paywall_view',{source:'unlock_button',make,model,year:String(year)});
+      purchaseBundle('starter',unlockBtn);
+      return;
+    }
+    unlockBtn.disabled=true; unlockBtn.textContent='Checking credits…';
+    let spend;
+    // unlock_attempt = the user tapped Unlock (before the server answers); it also fires when
+    // they are out of credits. Compare with unlock_report, which is the confirmed unlock.
+    track('unlock_attempt',{make,model,year:String(year)});
+    try{
+      const res=await functions.httpsCallable('useReportCredit')({
+        vehicleInfo:{make:displayMake(make),model:displayModel(model),year,mileage},
+        reportData:{source:'phone-premium-lookup'}
+      });
+      spend=res.data||{};
+    }catch(err){
+      console.error('[GMC] useReportCredit error:',err);
+      if(err.code==='functions/failed-precondition'){ userCredits=0; openNoCredits(); track('out_of_credits'); }
+      else if(err.code==='functions/unauthenticated'){ toast('Please sign in again'); openAccount('signin','unlock'); }
+      else toast('Could not verify credits. Please try again.');
+      return;
+    }finally{
+      unlockBtn.disabled=false; setUnlockLabel();
+    }
+    hasUnlimited=!!spend.unlimitedActive;
+    if(typeof spend.creditsRemaining==='number') userCredits=spend.creditsRemaining;
+    // unlock_report = the server (useReportCredit) accepted the unlock: a credit was spent,
+    // or an unlimited plan covered it. It is NOT a purchase and says nothing about money.
+    track('unlock_report',{make,model,year:String(year),unlimited:hasUnlimited,credit_spent:!hasUnlimited,has_price:price>0});
+    updateCreditsDisplay();
+    toast(hasUnlimited?'Unlimited plan: no credit used':`1 credit used, ${userCredits} left`);
   }
-  unlockBtn.disabled=true; unlockBtn.textContent='Checking credits…';
-  let spend;
-  // unlock_attempt = the user tapped Unlock (before the server answers); it also fires when
-  // they are out of credits. Compare with unlock_report, which is the confirmed unlock.
-  track('unlock_attempt',{make,model,year:String(year)});
-  try{
-    const res=await functions.httpsCallable('useReportCredit')({
-      vehicleInfo:{make:displayMake(make),model:displayModel(model),year,mileage},
-      reportData:{source:'phone-premium-lookup'}
-    });
-    spend=res.data||{};
-  }catch(err){
-    console.error('[GMC] useReportCredit error:',err);
-    if(err.code==='functions/failed-precondition'){ userCredits=0; openNoCredits(); track('out_of_credits'); }
-    else if(err.code==='functions/unauthenticated'){ toast('Please sign in again'); openAccount('signin','unlock'); }
-    else toast('Could not verify credits. Please try again.');
-    return;
-  }finally{
-    unlockBtn.disabled=false; setUnlockLabel();
-  }
-  hasUnlimited=!!spend.unlimitedActive;
-  if(typeof spend.creditsRemaining==='number') userCredits=spend.creditsRemaining;
-  // unlock_report = the server (useReportCredit) accepted the unlock: a credit was spent,
-  // or an unlimited plan covered it. It is NOT a purchase and says nothing about money.
-  track('unlock_report',{make,model,year:String(year),unlimited:hasUnlimited,credit_spent:!hasUnlimited,has_price:price>0});
-  updateCreditsDisplay();
-  toast(hasUnlimited?'Unlimited plan: no credit used':`1 credit used, ${userCredits} left`);
 
   document.getElementById('premiumUnlockSection').classList.add('hidden');
   document.getElementById('premiumLoading').classList.remove('hidden');
@@ -2423,6 +2497,7 @@ async function unlockPremium(){
 
     document.getElementById('premiumLoading').classList.add('hidden');
     document.getElementById('premiumResults').classList.remove('hidden');
+    if(guest) showGuestSaveCard();
 
   }catch(err){
     console.error('[GMC] unlockPremium error:',err);
