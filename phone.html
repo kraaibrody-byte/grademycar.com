@@ -432,6 +432,14 @@ select.prem-input{-webkit-appearance:none;appearance:none}
       <div id="toast" class="toast"></div>
 
       <!-- Modals -->
+      <!-- Covers the screen while the checkout session is created (can take a few seconds when the server is cold) -->
+      <div id="checkoutOverlay" class="modal-wrap hidden" style="z-index:30">
+        <div class="modal" style="text-align:center">
+          <div class="mini-spinner"></div>
+          <h2 style="margin-top:14px">Opening secure checkout…</h2>
+          <p class="sub">This can take a few seconds. Payment is handled by Stripe.</p>
+        </div>
+      </div>
       <div id="noCreditsModal" class="modal-wrap hidden">
         <div class="modal">
           <h2 id="noCreditsTitle">Your free report is used</h2>
@@ -3090,6 +3098,7 @@ let checkoutBusy=false;
 window.addEventListener('pageshow',e=>{
   if(!e.persisted || !checkoutBusy) return;
   checkoutBusy=false;
+  document.getElementById('checkoutOverlay').classList.add('hidden');
   document.querySelectorAll('.plan,#unlockBtn,#noCreditsBuy').forEach(b=>b.disabled=false);
   document.querySelectorAll('.plan').forEach(b=>{ const id=b.dataset.bundle, per=b.querySelector('.plan-per'); if(per&&PLAN_PER[id]) per.textContent=PLAN_PER[id]; });
   document.getElementById('noCreditsBuy').textContent=`Unlock for ${PAYWALL_PRICE}`;
@@ -3113,6 +3122,7 @@ async function purchaseBundle(bundleType, srcBtn){
   btns.forEach(b=>b.disabled=true);
   const btn=srcBtn||document.querySelector(`.plan[data-bundle="${bundleType}"] .plan-per`);
   const orig=btn.textContent; btn.textContent='Opening checkout…';
+  document.getElementById('checkoutOverlay').classList.remove('hidden');
   // Back from Stripe (paid or canceled), reopen the car they were looking at
   try{
     const v=currentVehicle;
@@ -3136,6 +3146,7 @@ async function purchaseBundle(bundleType, srcBtn){
   }catch(err){
     console.error('[GMC] checkout error:',err);
     checkoutBusy=false;
+    document.getElementById('checkoutOverlay').classList.add('hidden');
     btns.forEach(b=>b.disabled=false); btn.textContent=orig;
     if(err.code==='functions/unauthenticated'){ toast('Please sign in again'); openAccount('signin','buy'); }
     else toast("Couldn't start checkout. Please try again.");
