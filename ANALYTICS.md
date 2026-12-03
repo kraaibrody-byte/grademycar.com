@@ -24,7 +24,8 @@ that actually did the thing: Firebase Authentication for accounts, Stripe for pa
 | `signup_link_opened` | They opened the emailed sign-in link (the account may or may not be new) |
 | `signup_error` | Auth rejected the attempt (`error_code`) |
 | `unlock_attempt` | They tapped Unlock. Fires before the server answers, including when they have no credits (`out_of_credits` follows) |
-| `paywall_view` | A price was put in front of them. `source` = `buy_screen`, `out_of_credits`, `unlock_button` (the priced Unlock button sent them to checkout) or `index_pricing` (pricing cards scrolled into view). Not a choice of plan |
+| `paywall_view` | A price was put in front of them. `source` = `buy_screen`, `out_of_credits`, `unlock_button` (the priced Unlock button sent them to checkout, or to sign-up then checkout when `signed_in` = `no`), `guest_save_card` (the "5 full reports for $1.99" line shown under a guest's free report; fires on display, not tap) or `index_pricing` (pricing cards scrolled into view). Not a choice of plan |
+| `select_plan_link` | They tapped the "5 full reports for $1.99" line under a guest's free report (`source` = `guest_save_card`); opens the buy screen |
 | `select_plan`, `begin_checkout` | They picked a plan / were sent to Stripe Checkout. Not a payment |
 | `purchase_returned` | The browser came back from Stripe to the app. Not a payment, can be reloaded |
 | `extension_store_click` | They clicked a Chrome Web Store link on the homepage. `link_location` = `extension_section` or `footer`. Not an install (installs are only in the Web Store dashboard) |
