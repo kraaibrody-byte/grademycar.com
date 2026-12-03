@@ -312,6 +312,8 @@ button.credits-chip{border:0;cursor:pointer}
 .sp-inapp{font-size:12px;color:var(--navy);background:#EEF2FF;border-radius:10px;padding:8px 10px;margin:0 0 10px;line-height:1.45}
 .signup-prompt .sp-inapp b{display:inline;font-size:12px;margin:0}
 .sp-more{font-size:12px;color:var(--blue);font-weight:650;margin-top:10px;cursor:pointer;display:inline-block}
+.sp-buy{display:block;width:100%;margin-top:12px;padding:10px 12px;border:1px solid #C7D2FE;border-radius:12px;background:#fff;color:var(--navy);font-size:13px;font-weight:650;text-align:left;cursor:pointer}
+.sp-buy u{color:var(--blue);text-decoration:none}
 .sp-sent{font-size:13px;color:#166534;background:var(--greenbg);border-radius:12px;padding:10px 12px;line-height:1.45}
 /* Header account button: "Sign in" when signed out, initials when signed in */
 .acct-btn{height:34px;border:0;border-radius:17px;background:var(--blue);color:#fff;font-weight:750;font-size:13px;padding:0 14px;cursor:pointer;white-space:nowrap}
@@ -689,6 +691,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
               </div>
             </div>
             <div class="sp-sent hidden" id="spSent"></div>
+            <!-- Under a guest's free report only (showGuestSaveCard): the paid option, so a shopper checking more cars sees a price -->
+            <button class="sp-buy hidden" id="spBuy" onclick="track('select_plan_link',{source:'guest_save_card'});openBuy()">Checking more cars? <u>5 full reports for $1.99</u> ›</button>
           </div>
 
           <!-- Owner ratings for this model year, and the invite to add one (renderOwnerCard) -->
@@ -720,6 +724,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <button class="primary" id="unlockBtn" style="margin-top:14px" onclick="unlockPremium()">Unlock Report</button>
             <div id="unlimitedNote" class="hidden" style="text-align:center;font-size:11px;color:var(--green);margin-top:8px;font-weight:600">✓ Unlimited plan active — no credit used</div>
             <button class="buy-link" id="unlockBuyLink" onclick="openBuy()">Need credits? Buy from $1.99 ›</button>
+            <!-- Signed-out and the free report is used: the button above is priced, this is the free way -->
+            <button class="buy-link hidden" id="unlockFreeLink" onclick="openAccount('signup','unlock')">Or sign up free for 1 more report ›</button>
           </div>
 
           <!-- Premium loading -->
@@ -1114,6 +1120,8 @@ function openAccount(mode, source){
 function closeAccount(){
   const modal=document.getElementById('authModal');
   if(!modal.classList.contains('hidden') && !authDone) track('signup_prompt_dismissed',{source:authSource,prompt:'auth_modal',mode:authMode});
+  // Backed out without signing in: don't open checkout on some later sign-in
+  if(!authDone) pendingBundle=null;
   modal.classList.add('hidden');
 }
 function setAuthMode(mode){
@@ -1279,6 +1287,7 @@ function sendSignInLink(email, source, car){
   const u=new URL('/phone.html',location.origin);
   u.searchParams.set('auth','link');
   u.searchParams.set('su_src',source||'menu');
+  if(BUNDLE_IDS.includes(pendingBundle)) u.searchParams.set('buy',pendingBundle);
   if(car){
     u.searchParams.set('save_year',car.year); u.searchParams.set('save_make',car.make);
     u.searchParams.set('save_model',car.model); if(car.grade) u.searchParams.set('save_grade',car.grade);
@@ -1299,6 +1308,9 @@ let pendingLink=null;   // {href, source, car} while the link waits for the emai
   const source=q.get('su_src')||'email';
   const car=q.get('save_make')&&q.get('save_model')&&q.get('save_year')
     ?{year:q.get('save_year'),make:q.get('save_make'),model:q.get('save_model'),grade:q.get('save_grade')||null}:null;
+  // They tapped a plan before signing up; checkout opens once the link signs them in
+  const buy=q.get('buy');
+  if(BUNDLE_IDS.includes(buy)) pendingBundle=buy;
   // Drop the one-time code from the address bar; keep the UTMs
   const utm=new URLSearchParams([...q].filter(([k])=>k.startsWith('utm_'))).toString();
   history.replaceState(null,'',location.pathname+(utm?'?'+utm:''));
@@ -1377,6 +1389,14 @@ function finishSignIn(){
   signingUp=false;
   if(!currentUser) return;
   refreshCredits(); ensureUserRecord(currentUser); runPendingRate();
+  runPendingBundle();
+}
+// A plan tapped while signed out (purchaseBundle), opened once the account exists
+const BUNDLE_IDS=['starter','value','weekend','extended'];
+let pendingBundle=null;
+function runPendingBundle(){
+  const b=pendingBundle; pendingBundle=null;
+  if(currentUser && BUNDLE_IDS.includes(b)) purchaseBundle(b);
 }
 // Adds a car to the account's Saved list unless it's already there. Resolves true if added.
 function saveCarTo(uid, car){
@@ -1485,11 +1505,13 @@ function updateUnlimitedNote(){
   if(currentUser && hasUnlimited){ note.classList.remove('hidden'); }
   else { note.classList.add('hidden'); }
   document.getElementById('unlockBuyLink').classList.toggle('hidden',!!(currentUser&&hasUnlimited) || !currentUser);
-  document.getElementById('freeNote').classList.toggle('hidden',!!currentUser);
-  document.getElementById('freeNote').textContent=guestFreeAvailable()
-    ?'Your first report is free. No account needed.'
-    :"Your first report is free. Create an account and it's on us.";
-  document.getElementById('creditBadge').textContent=guestFreeAvailable()?'FREE':'1 CREDIT';
+  // Signed out with the free report used: the button shows the price and this link offers
+  // the free sign-up credit instead, so the old "create an account" note is hidden
+  const guestUsed=!currentUser && !guestFreeAvailable();
+  document.getElementById('unlockFreeLink').classList.toggle('hidden',!guestUsed);
+  document.getElementById('freeNote').classList.toggle('hidden',!!currentUser||guestUsed);
+  document.getElementById('freeNote').textContent='Your first report is free. No account needed.';
+  document.getElementById('creditBadge').textContent=guestFreeAvailable()?'FREE':guestUsed?`5 FOR ${PAYWALL_PRICE}`:'1 CREDIT';
   setUnlockLabel();
   if(typeof updateBuyBalance==='function') updateBuyBalance();
 }
@@ -1505,7 +1527,7 @@ function setUnlockLabel(){
   const b=document.getElementById('unlockBtn');
   if(!b) return;
   b.disabled=creditsPending();
-  b.textContent=!currentUser?(guestFreeAvailable()?'Unlock Free Report':'Sign Up Free & Unlock')
+  b.textContent=!currentUser?(guestFreeAvailable()?'Unlock Free Report':`Unlock this report · ${PAYWALL_PRICE}`)
     :creditsPending()?'Adding your credits…'
     :outOfCredits()?`Unlock this report · ${PAYWALL_PRICE}`
     :'Unlock Report';
@@ -1826,6 +1848,7 @@ function signupPromptHome(){
   const el=document.getElementById('signupPrompt');
   signupPromptAnchor().after(el);
   el.classList.remove('guest-save');
+  document.getElementById('spBuy').classList.add('hidden');
 }
 function showGuestSaveCard(){
   const el=document.getElementById('signupPrompt');
@@ -1837,8 +1860,10 @@ function showGuestSaveCard(){
   document.getElementById('spHead').textContent='Save this report';
   document.getElementById('spSub').textContent='Create a free account to keep it, and get 1 more free report. No card needed.';
   document.getElementById('spPerks').innerHTML='';
+  document.getElementById('spBuy').classList.remove('hidden');
   el.classList.remove('hidden');
   saveAfterSignup=currentResult;
+  track('paywall_view',{source:'guest_save_card',signed_in:'no'});
   track('signup_prompt_shown',Object.assign({source:'post_report',prompt:'guest_save'},gradeParams()));
 }
 
@@ -2421,7 +2446,15 @@ async function unlockPremium(){
   // Signed-out visitors get their first report without an account (guestFreeAvailable);
   // after that, premium requires an account and the credit is spent server-side
   const guest=!currentUser;
-  if(guest && !guestFreeAvailable()){ openAccount('signup','unlock'); return; }
+  // Free report already used: the button shows the price, so go to the $1.99 pack.
+  // purchaseBundle asks a signed-out visitor to sign up first, then opens checkout.
+  if(guest && !guestFreeAvailable()){
+    const {year,make,model}=currentVehicle;
+    track('unlock_attempt',{make,model,year:String(year),guest:true,free_used:true});
+    track('paywall_view',{source:'unlock_button',make,model,year:String(year),signed_in:'no'});
+    purchaseBundle('starter',document.getElementById('unlockBtn'));
+    return;
+  }
 
   const {year,make,model,makeData,rating}=currentVehicle;
   const unlockBtn=document.getElementById('unlockBtn');
@@ -3067,7 +3100,14 @@ async function purchaseBundle(bundleType, srcBtn){
   if(checkoutBusy) return; // one Stripe session per tap
   // Which tier people tap, even if they then have to sign in first
   track('select_plan',{item_id:bundleType,signed_in:currentUser?'yes':'no',...planParams(bundleType)});
-  if(!currentUser){ toast('Sign in first to buy credits'); openAccount(null,'buy'); return; }
+  // Signed out: create the account first, then finishSignIn (or the emailed link) opens
+  // this same checkout, so they don't land back on the page and have to find it again
+  if(!currentUser){
+    pendingBundle=bundleType;
+    toast('Create a free account to check out');
+    openAccount(store.get('gmc_has_account')?'signin':'signup','buy');
+    return;
+  }
   checkoutBusy=true;
   const btns=[...document.querySelectorAll('.plan')].concat(srcBtn?[srcBtn]:[]);
   btns.forEach(b=>b.disabled=true);
