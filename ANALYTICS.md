@@ -23,7 +23,7 @@ that actually did the thing: Firebase Authentication for accounts, Stripe for pa
 | `auth_attempt` (was `signup_submitted`) | They pressed submit on **sign-in or sign-up**. Param `mode` = `signup`, `signin`, `signin_link`. Includes logins and failures, so it is not a signup count |
 | `signup_link_opened` | They opened the emailed sign-in link (the account may or may not be new) |
 | `signup_error` | Auth rejected the attempt (`error_code`) |
-| `unlock_attempt` | They tapped Unlock. Fires before the server answers, including when they have no credits (`out_of_credits` follows) |
+| `unlock_attempt` | They tapped Unlock. Fires before the server answers, including when they have no credits (`out_of_credits` follows). Since 2026-12-03 mileage is optional; `has_mileage` (`yes`/`no`, also on `unlock_report`) says whether they typed one. Before that, a tap with no mileage was blocked and sent no event |
 | `paywall_view` | A price was put in front of them. `source` = `buy_screen`, `out_of_credits`, `unlock_button` (the priced Unlock button sent them to checkout, or to sign-up then checkout when `signed_in` = `no`), `guest_save_card` (the "5 full reports for $1.99" line shown under a guest's free report; fires on display, not tap) or `index_pricing` (pricing cards scrolled into view). Not a choice of plan |
 | `select_plan_link` | They tapped the "5 full reports for $1.99" line under a guest's free report (`source` = `guest_save_card`); opens the buy screen |
 | `select_plan`, `begin_checkout` | They picked a plan / were sent to Stripe Checkout. Not a payment |
