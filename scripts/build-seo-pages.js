@@ -148,9 +148,8 @@ const SEGMENTS = [
 // Phase 1 (2026-12-01): the most-shopped models, years with full data in this range only.
 // Phase 2: widen MODELS (or set it to null for every model) once Search Console shows these
 // pages getting impressions. Recent "limited data" years never get a page; their grade moves.
-const YEAR_PAGES = {
-  from: 2008, to: 2022,
-  models: new Set([
+// Phase 2 (2026-12-06): every model (models: null). PHASE1 is kept for reference.
+const PHASE1 = new Set([
     'toyota/camry', 'toyota/corolla', 'toyota/rav4', 'toyota/highlander', 'toyota/tacoma', 'toyota/4runner',
     'toyota/sienna', 'toyota/tundra', 'toyota/prius',
     'honda/civic', 'honda/accord', 'honda/cr-v', 'honda/pilot', 'honda/odyssey',
@@ -162,8 +161,8 @@ const YEAR_PAGES = {
     'kia/optima', 'kia/sorento', 'kia/sportage', 'kia/soul', 'kia/forte',
     'jeep/wrangler', 'jeep/grand cherokee', 'jeep/cherokee',
     'subaru/outback', 'subaru/forester', 'mazda/cx-5', 'volkswagen/jetta',
-  ]),
-};
+]);
+const YEAR_PAGES = { from: 2008, to: 2022, models: null };
 const hasYearPage = (car, x) => !!x && !x.l && x.y >= YEAR_PAGES.from && x.y <= YEAR_PAGES.to
   && (!YEAR_PAGES.models || YEAR_PAGES.models.has(`${car.make}/${car.model}`));
 const yearUrl = (car, y) => `/reliability/${car.slug}/${y}/`;
@@ -513,6 +512,20 @@ function yearPage(car, x, cars) {
   const row = z => `<tr${z.y === y ? ' class="me"' : ''}><td>${z.y === y || !hasYearPage(car, z) ? esc(z.y) : `<a href="${yearUrl(car, z.y)}">${z.y}</a>`}${z.l ? ' <span class="note">(early data)</span>' : ''}</td>
       <td><span class="g ${tone(z.e)}">${esc(z.e)}</span></td><td><span class="g ${tone(z.t)}">${esc(z.t)}</span></td><td><span class="g ${tone(z.o)}">${esc(z.o)}</span></td></tr>`;
   const near = all.filter(z => Math.abs(z.y - y) <= 2);
+
+  // Same-year rivals from the car's first segment, linked to their own year pages
+  const seg = car.segments[0];
+  const rivals = seg ? seg.cars.map(([mk, md]) => cars.get(`${mk}/${md}`))
+    .filter(p => p && p !== car && p.years?.[y] && hasYearPage(p, { y, ...p.years[y] }))
+    .map(p => ({ p, g: p.years[y] }))
+    .sort((a, b) => score(b.g.o) - score(a.g.o)).slice(0, 8) : [];
+  const rivalCard = rivals.length ? `<section class="card"><h2>Other ${y} ${esc(seg.plural)}</h2>
+    <table class="cmp"><thead><tr><th>Model</th><th>${ev ? 'Motor' : 'Engine'}</th><th>${ev ? 'Drive.' : 'Trans.'}</th><th>Overall</th></tr></thead><tbody>
+    <tr class="me"><td>${esc(name)}</td><td><span class="g ${tone(x.e)}">${esc(x.e)}</span></td><td><span class="g ${tone(x.t)}">${esc(x.t)}</span></td><td><span class="g ${tone(x.o)}">${esc(x.o)}</span></td></tr>
+    ${rivals.map(({ p, g }) => `<tr><td><a href="${yearUrl(p, y)}">${y} ${esc(p.name)}</a></td><td><span class="g ${tone(g.e)}">${esc(g.e)}</span></td><td><span class="g ${tone(g.t)}">${esc(g.t)}</span></td><td><span class="g ${tone(g.o)}">${esc(g.o)}</span></td></tr>`).join('\n    ')}
+    </tbody></table>
+    <p class="more"><a href="/reliability/#${seg.id}">Most reliable ${esc(seg.plural)} →</a></p>
+  </section>` : '';
   const pos = risk ? Math.round(risk.lo / (risk.hi * 1.4) * 100) : 0, wid = risk ? Math.round((risk.hi - risk.lo) / (risk.hi * 1.4) * 100) : 0;
 
   return head({ title, description, canonical, jsonld }) + `<main class="wrap">
@@ -555,6 +568,9 @@ function yearPage(car, x, cars) {
   <section class="card faq"><h2>${esc(name)} FAQ</h2>
     ${faqs.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('\n')}
   </section>
+  ${rivalCard}
+  </div>
+  <div class="row">
   <section class="card"><h2>How the grade works</h2>
     <p>Each model year is compared only with other cars from the same year, using owner complaints filed with NHTSA adjusted for how many were sold (sales are estimates). Overall = 40% ${esc(ENG)}, 40% ${esc(TRN)}, 20% everything else. An A is the top 15% of its year; an F is the bottom 6%.</p>
     <p class="note">Grades describe the model year, not a specific car. Always get a pre-purchase inspection and check open recalls by VIN.</p>
