@@ -599,7 +599,8 @@ function ensureUserRecord(u) {
   }).catch(e => console.warn('[GMC] user record check failed', e));
 }
 
-auth.onAuthStateChanged(u => {
+auth.onAuthStateChanged(raw => {
+  const u = raw && raw.isAnonymous ? null : raw; // phone.html guest checkout account: signed out here
   if (dealerRef) dealerRef.off();
   if (listRef) listRef.off();
   user = u; dealer = null; cars = [];

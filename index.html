@@ -2123,7 +2123,7 @@
         const analytics = NO_ANALYTICS ? null : getAnalytics(app);
         if (analytics && GA && GA.internal()) { try { setUserProperties(analytics, { internal_user: 'true' }); } catch (e) {} }
         // GA user_id is the Firebase uid (opaque, never the email)
-        onAuthStateChanged(auth, (u) => { try { if (analytics) setUserId(analytics, u ? u.uid : null); } catch (e) {} });
+        onAuthStateChanged(auth, (u) => { try { if (analytics) setUserId(analytics, u && !u.isAnonymous ? u.uid : null); } catch (e) {} });
         // Analytics events for non-module scripts (share button)
         // sign_up is the ONE canonical "account created" event (see ANALYTICS.md). Call this
         // only after Firebase Auth confirmed a brand-new account; it fires once per uid.
@@ -2403,7 +2403,9 @@ function notifyExtensionOfAuthChange(user, userData) {
         // DOM loaded event listener
 document.addEventListener('DOMContentLoaded', function() {
     // Firebase auth state listener with extension notification
-    onAuthStateChanged(auth, async (user) => {
+    onAuthStateChanged(auth, async (rawUser) => {
+        // phone.html's guest checkout uses an anonymous account; here that's still signed out
+        const user = rawUser && rawUser.isAnonymous ? null : rawUser;
         currentUser = user;
         updateUIForAuthState(user);
         

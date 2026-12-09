@@ -676,7 +676,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <button class="x" onclick="dismissCompareOffer()" aria-label="Dismiss">✕</button>
             <b id="coHead">Comparing cars?</b>
             <div id="coSub">Get full reports on 5 cars for $1.99. Credits never expire.</div>
-            <button class="primary" onclick="track('select_plan_link',{source:'compare_offer',cars_seen:String(carsSeenCount())});openBuy()">Get 5 full reports · $1.99</button>
+            <button class="primary" id="coBuy" onclick="track('select_plan_link',{source:'compare_offer',cars_seen:String(carsSeenCount())});purchaseBundle('starter',this)">Get 5 full reports · $1.99</button>
+            <span class="sp-more" onclick="openBuy()">Shopping all weekend? See unlimited passes ›</span>
           </div>
 
           <!-- Signed-out only, once per grade. Never covers or gates the grade above. -->
@@ -685,8 +686,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <b id="spHead">Your first full report is free</b>
             <div id="spSub" style="font-size:13px;color:#64748B;margin:2px 0 6px">Free with an account. No card needed.</div>
             <!-- Under a guest's free report only (showGuestSaveCard): the paid option leads, the free account is the smaller link -->
-            <button class="primary hidden" id="spBuy" onclick="track('select_plan_link',{source:'guest_save_card'});openBuy()">Get 5 full reports · $1.99</button>
-            <span class="sp-more hidden" id="spSaveLink" onclick="showGuestSaveForm()">Or save this report with a free account (+1 free report) ›</span>
+            <button class="primary hidden" id="spBuy" onclick="track('select_plan_link',{source:'guest_save_card'});purchaseBundle('starter',this)">Get 5 full reports · $1.99</button>            <span class="sp-more hidden" id="spSaveLink" onclick="showGuestSaveForm()">Or save this report with a free account (+1 free report) ›</span>
             <div id="spForm">
               <ul class="sp-perks" id="spPerks"></ul>
               <!-- First report for signed-out visitors: no form, just a jump to the mileage box (guestFreeAvailable) -->
@@ -1003,7 +1003,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.09';
+const APP_VERSION='2026.12.09b';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1129,6 +1129,7 @@ function trackAuthError(method, err){
 }
 function openAccount(mode, source){
   if(currentUser){ if(confirm('Log out of GradeMyCar?')) auth.signOut(); return; }
+  stashGuestToken(); // a paying guest keeps their credits when the real account signs in
   authSource=source||'menu';
   authDone=false;
   const m=mode||(store.get('gmc_has_account')?'signin':'signup');
@@ -1455,7 +1456,39 @@ function friendlyAuthError(err){
     default: return 'Something went wrong. Please try again.';
   }
 }
-auth.onAuthStateChanged(user=>{
+// ── GUEST CHECKOUT ──
+// Guests pay without an account: purchaseBundle signs them in anonymously, so checkout,
+// the webhook and useReportCredit all work off that uid. Everywhere else an anonymous
+// user is still a guest: currentUser stays null and guestUser holds the anonymous user.
+// When they sign up or in, claimGuestCredits moves the credits over (token saved first).
+let guestUser=null;
+function payer(){ return currentUser||guestUser; }
+function guestPaid(){ return !currentUser && !!guestUser && (hasUnlimited || (userCredits||0)>0); }
+const GUEST_TOKEN_KEY='gmc_guest_token';
+// Called before any switch to a real account; the token proves the guest uid for ~1 hour
+async function stashGuestToken(){
+  if(!guestUser) return;
+  try{ store.set(GUEST_TOKEN_KEY,JSON.stringify({token:await guestUser.getIdToken(true),t:Date.now()})); }catch(e){}
+}
+async function claimGuestCredits(){
+  let s=null;
+  try{ s=JSON.parse(store.get(GUEST_TOKEN_KEY)||'null'); }catch(e){}
+  if(!s||!s.token||!currentUser) return;
+  store.del(GUEST_TOKEN_KEY);
+  if(Date.now()-s.t>55*60000) return;
+  try{
+    const r=(await functions.httpsCallable('claimGuestCredits')({guestToken:s.token})).data||{};
+    if(r.moved||r.unlimited){
+      track('guest_credits_claimed',{credits:String(r.moved||0),unlimited:String(r.unlimited||0)});
+      toast(r.unlimited?'Your unlimited pass is now on your account':`Moved ${r.moved} credit${r.moved!==1?'s':''} to your account`);
+      refreshCredits();
+    }
+  }catch(e){ console.warn('[GMC] claimGuestCredits failed',e); }
+}
+auth.onAuthStateChanged(rawUser=>{
+  const anon=!!(rawUser&&rawUser.isAnonymous);
+  guestUser=anon?rawUser:null;
+  const user=anon?null:rawUser;
   currentUser=user;
   if(user) store.set('gmc_has_account','1');
   // GA user_id is the Firebase uid (an opaque id, never the email), so one person's
@@ -1475,7 +1508,9 @@ auth.onAuthStateChanged(user=>{
     listenToHistory(user.uid);
     listenToSaved(user.uid);
     listenToOwnerReports(user.uid);
+    claimGuestCredits();
   } else {
+    if(guestUser) refreshCredits();
     renderLocalSearches();
     document.getElementById('savedList').innerHTML='<div class="empty">Log in to save vehicles.</div>';
     updateSaveBtn();
@@ -1499,7 +1534,7 @@ function ensureUserRecord(user){
 
 // Ask the server for the real balance. Never assume access on failure.
 async function refreshCredits(){
-  if(!currentUser) return;
+  if(!payer()) return;
   try{
     const res=await functions.httpsCallable('checkReportAccess')();
     const s=res.data||{};
@@ -1516,19 +1551,20 @@ async function refreshCredits(){
 function updateCreditsDisplay(){
   setUnlockLabel();
   const chip=document.getElementById('creditsChip');
-  if(!currentUser){ chip.classList.add('hidden'); return; }
+  if(!currentUser && !guestPaid()){ chip.classList.add('hidden'); return; }
   if(hasUnlimited){ chip.textContent='∞ Unlimited'; chip.className='credits-chip unlimited'; }
   else if(userCredits!==null){ chip.textContent=`${userCredits} credit${userCredits!==1?'s':''}`; chip.className='credits-chip'+(userCredits<=0?' empty':''); }
   else { chip.classList.add('hidden'); }
 }
 function updateUnlimitedNote(){
   const note=document.getElementById('unlimitedNote');
-  if(currentUser && hasUnlimited){ note.classList.remove('hidden'); }
+  if(payer() && hasUnlimited){ note.classList.remove('hidden'); }
   else { note.classList.add('hidden'); }
   document.getElementById('unlockBuyLink').classList.toggle('hidden',!!(currentUser&&hasUnlimited) || !currentUser);
   // Signed out with the free report used: the button shows the price and this link offers
-  // the free sign-up credit instead, so the old "create an account" note is hidden
-  const guestUsed=!currentUser && !guestFreeAvailable();
+  // the free sign-up credit instead, so the old "create an account" note is hidden.
+  // A guest who paid has credits, so they're treated like the 1 CREDIT case.
+  const guestUsed=!currentUser && !guestFreeAvailable() && !guestPaid();
   document.getElementById('unlockFreeLink').classList.toggle('hidden',!guestUsed);
   document.getElementById('freeNote').classList.toggle('hidden',!!currentUser||guestUsed);
   document.getElementById('freeNote').textContent='Your first report is free. No account needed.';
@@ -1543,12 +1579,15 @@ function outOfCredits(){ return !!currentUser && userCredits===0 && !hasUnlimite
 // After paying, the webhook takes a few seconds to add the credits. Until then the
 // button must not send the buyer to checkout a second time.
 let creditsPendingUntil=0;
-function creditsPending(){ return outOfCredits() && Date.now()<creditsPendingUntil; }
+function creditsPending(){ return !!payer() && !hasUnlimited && !(userCredits>0) && Date.now()<creditsPendingUntil; }
 function setUnlockLabel(){
   const b=document.getElementById('unlockBtn');
   if(!b) return;
   b.disabled=creditsPending();
-  b.textContent=!currentUser?(guestFreeAvailable()?'Unlock Free Report':`Unlock this report · ${PAYWALL_PRICE}`)
+  b.textContent=!currentUser?(guestFreeAvailable()?'Unlock Free Report'
+      :creditsPending()?'Adding your credits…'
+      :guestPaid()?'Unlock Report'
+      :`Unlock this report · ${PAYWALL_PRICE}`)
     :creditsPending()?'Adding your credits…'
     :outOfCredits()?`Unlock this report · ${PAYWALL_PRICE}`
     :'Unlock Report';
@@ -1926,7 +1965,7 @@ function dismissCompareOffer(){
 }
 function renderCompareOffer(found){
   const el=document.getElementById('compareOffer');
-  const nextCosts=currentUser ? outOfCredits() : !guestFreeAvailable();
+  const nextCosts=currentUser ? outOfCredits() : (!guestFreeAvailable() && !guestPaid());
   const n=carsSeenCount();
   const show=found && !showingExample && !compareDismissed && nextCosts && n>=3;
   el.classList.toggle('hidden',!show);
@@ -1947,9 +1986,16 @@ function onGradeShown(found){
   renderSignupPerks();
   const guest=guestFreeAvailable();
   setGuestMode(guest);
+  // Paid as a guest: the credits live in this browser until they're saved to an account
+  if(guestPaid() && !guest){
+    document.getElementById('spHead').textContent=hasUnlimited?'Save your unlimited pass':`Save your ${userCredits} credit${userCredits!==1?'s':''}`;
+    document.getElementById('spSub').textContent='They\'re only on this phone right now. Create a free account to keep them.';
+    document.getElementById('spPerks').innerHTML='';
+  }
   track('signup_prompt_shown',Object.assign({source:'post_grade',prompt:guest?'guest_teaser':'free_report'},gradeParams()));
 }
 function setupSignupForm(){
+  stashGuestToken();
   document.getElementById('spForm').classList.remove('hidden');
   document.getElementById('spSent').classList.add('hidden');
   document.getElementById('spErr').textContent='';
@@ -2058,7 +2104,7 @@ function signupPromptMore(withPassword){
   const email=document.getElementById('spEmail').value.trim();
   if(email) document.getElementById('authEmail').value=email;
 }
-auth.onAuthStateChanged(user=>{ if(user) dismissSignupPrompt(); });
+auth.onAuthStateChanged(user=>{ if(user && !user.isAnonymous) dismissSignupPrompt(); });
 
 // ── VIN LOOKUP ───────────────────────────────────────────────────────────────
 // Decoded on the phone with NHTSA's free vPIC service. The VIN never goes to our
@@ -2518,9 +2564,12 @@ async function unlockPremium(){
 
   // Signed-out visitors get their first report without an account (guestFreeAvailable);
   // after that, premium requires an account and the credit is spent server-side
-  const guest=!currentUser;
+  // A guest who paid (anonymous account with credits) spends them like a signed-in user,
+  // but uses the free report first
+  const guest=!currentUser && (guestFreeAvailable() || !guestPaid());
+  if(guest && creditsPending()){ toast('Adding your credits, one moment…'); return; }
   // Free report already used: the button shows the price, so go to the $1.99 pack.
-  // purchaseBundle asks a signed-out visitor to sign up first, then opens checkout.
+  // purchaseBundle opens checkout straight away (anonymous guest account, no sign-up).
   if(guest && !guestFreeAvailable()){
     const {year,make,model}=currentVehicle;
     track('unlock_attempt',{make,model,year:String(year),guest:true,free_used:true});
@@ -3164,7 +3213,12 @@ function openBuy(){
 }
 function updateBuyBalance(){
   const el=document.getElementById('buyBalance');
-  if(!currentUser){ el.innerHTML='<span>Sign in to buy credits</span><b style="cursor:pointer" onclick="openAccount(null,\'buy\')">Sign in ›</b>'; el.classList.remove('hidden'); return; }
+  if(!currentUser){
+    el.innerHTML=guestPaid()
+      ?(hasUnlimited?'<span>On this phone</span><b>∞ Unlimited</b>':`<span>On this phone</span><b>${userCredits} credit${userCredits!==1?'s':''}</b>`)
+      :'<span>No account needed</span><b style="cursor:pointer" onclick="openAccount(null,\'buy\')">Have one? Sign in ›</b>';
+    el.classList.remove('hidden'); return;
+  }
   if(hasUnlimited){ el.innerHTML='<span>Your plan</span><b>∞ Unlimited</b>'; el.classList.remove('hidden'); return; }
   if(userCredits!==null){ el.innerHTML=`<span>Current balance</span><b>${userCredits} credit${userCredits!==1?'s':''}</b>`; el.classList.remove('hidden'); return; }
   el.classList.add('hidden');
@@ -3179,27 +3233,38 @@ window.addEventListener('pageshow',e=>{
   document.querySelectorAll('.plan,#unlockBtn,#noCreditsBuy').forEach(b=>b.disabled=false);
   document.querySelectorAll('.plan').forEach(b=>{ const id=b.dataset.bundle, per=b.querySelector('.plan-per'); if(per&&PLAN_PER[id]) per.textContent=PLAN_PER[id]; });
   document.getElementById('noCreditsBuy').textContent=`Unlock for ${PAYWALL_PRICE}`;
+  document.querySelectorAll('#spBuy,#coBuy').forEach(b=>{ b.disabled=false; b.textContent=`Get 5 full reports · ${PAYWALL_PRICE}`; });
   setUnlockLabel();
 });
 const PLAN_PER={starter:'$0.40 / report',value:'$0.33 / report',weekend:'2 days',extended:'14 days'};
 async function purchaseBundle(bundleType, srcBtn){
   if(checkoutBusy) return; // one Stripe session per tap
   // Which tier people tap, even if they then have to sign in first
-  track('select_plan',{item_id:bundleType,signed_in:currentUser?'yes':'no',...planParams(bundleType)});
-  // Signed out: create the account first, then finishSignIn (or the emailed link) opens
-  // this same checkout, so they don't land back on the page and have to find it again
-  if(!currentUser){
-    pendingBundle=bundleType;
-    toast('Create a free account to check out');
-    openAccount(store.get('gmc_has_account')?'signin':'signup','buy');
-    return;
-  }
+  track('select_plan',{item_id:bundleType,signed_in:currentUser?'yes':guestUser?'guest':'no',...planParams(bundleType)});
   checkoutBusy=true;
   const btns=[...document.querySelectorAll('.plan')].concat(srcBtn?[srcBtn]:[]);
   btns.forEach(b=>b.disabled=true);
   const btn=srcBtn||document.querySelector(`.plan[data-bundle="${bundleType}"] .plan-per`);
   const orig=btn.textContent; btn.textContent='Opening checkout…';
   document.getElementById('checkoutOverlay').classList.remove('hidden');
+  // Signed out: no sign-up before paying (5 of 6 guests closed it, Dec 2026). A hidden
+  // anonymous account holds the credits; they can save them to a real account later.
+  if(!currentUser && !guestUser){
+    try{
+      guestUser=(await auth.signInAnonymously()).user;
+      track('guest_checkout_account',{bundle:bundleType});
+    }catch(e){
+      // Anonymous sign-in unavailable: fall back to the old sign-up-then-checkout path
+      console.warn('[GMC] anonymous sign-in failed',e);
+      checkoutBusy=false;
+      document.getElementById('checkoutOverlay').classList.add('hidden');
+      btns.forEach(b=>b.disabled=false); btn.textContent=orig;
+      pendingBundle=bundleType;
+      toast('Create a free account to check out');
+      openAccount(store.get('gmc_has_account')?'signin':'signup','buy');
+      return;
+    }
+  }
   // Back from Stripe (paid or canceled), reopen the car they were looking at
   try{
     const v=currentVehicle;
