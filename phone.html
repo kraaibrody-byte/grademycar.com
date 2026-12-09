@@ -312,8 +312,12 @@ button.credits-chip{border:0;cursor:pointer}
 .sp-inapp{font-size:12px;color:var(--navy);background:#EEF2FF;border-radius:10px;padding:8px 10px;margin:0 0 10px;line-height:1.45}
 .signup-prompt .sp-inapp b{display:inline;font-size:12px;margin:0}
 .sp-more{font-size:12px;color:var(--blue);font-weight:650;margin-top:10px;cursor:pointer;display:inline-block}
-.sp-buy{display:block;width:100%;margin-top:12px;padding:10px 12px;border:1px solid #C7D2FE;border-radius:12px;background:#fff;color:var(--navy);font-size:13px;font-weight:650;text-align:left;cursor:pointer}
-.sp-buy u{color:var(--blue);text-decoration:none}
+.signup-prompt #spBuy{margin:6px 0 2px}
+.compare-offer{position:relative;background:#F0FDF4;border:1.5px solid #A7F3D0;border-radius:19px;padding:14px 16px}
+.compare-offer b{display:block;font-size:14px;color:var(--navy);margin:0 26px 3px 0}
+.compare-offer #coSub{font-size:13px;color:#64748B;margin:2px 0 10px}
+.compare-offer .primary{height:44px;font-size:14px}
+.compare-offer .x{position:absolute;top:10px;right:10px;border:0;background:none;color:#98A0AE;font-size:16px;cursor:pointer;padding:4px}
 .sp-sent{font-size:13px;color:#166534;background:var(--greenbg);border-radius:12px;padding:10px 12px;line-height:1.45}
 /* Header account button: "Sign in" when signed out, initials when signed in */
 .acct-btn{height:34px;border:0;border-radius:17px;background:var(--blue);color:#fff;font-weight:750;font-size:13px;padding:0 14px;cursor:pointer;white-space:nowrap}
@@ -667,11 +671,22 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <div class="why hidden" id="whyPanel"></div>
           </div>
 
+          <!-- Shopper comparing cars (3rd different car graded, no free report or credits left): the $1.99 pack (renderCompareOffer) -->
+          <div class="compare-offer hidden" id="compareOffer">
+            <button class="x" onclick="dismissCompareOffer()" aria-label="Dismiss">✕</button>
+            <b id="coHead">Comparing cars?</b>
+            <div id="coSub">Get full reports on 5 cars for $1.99. Credits never expire.</div>
+            <button class="primary" onclick="track('select_plan_link',{source:'compare_offer',cars_seen:String(carsSeenCount())});openBuy()">Get 5 full reports · $1.99</button>
+          </div>
+
           <!-- Signed-out only, once per grade. Never covers or gates the grade above. -->
           <div class="signup-prompt hidden" id="signupPrompt">
             <button class="x" onclick="dismissSignupPrompt(true)" aria-label="Dismiss">✕</button>
             <b id="spHead">Your first full report is free</b>
             <div id="spSub" style="font-size:13px;color:#64748B;margin:2px 0 6px">Free with an account. No card needed.</div>
+            <!-- Under a guest's free report only (showGuestSaveCard): the paid option leads, the free account is the smaller link -->
+            <button class="primary hidden" id="spBuy" onclick="track('select_plan_link',{source:'guest_save_card'});openBuy()">Get 5 full reports · $1.99</button>
+            <span class="sp-more hidden" id="spSaveLink" onclick="showGuestSaveForm()">Or save this report with a free account (+1 free report) ›</span>
             <div id="spForm">
               <ul class="sp-perks" id="spPerks"></ul>
               <!-- First report for signed-out visitors: no form, just a jump to the mileage box (guestFreeAvailable) -->
@@ -699,8 +714,6 @@ select.prem-input{-webkit-appearance:none;appearance:none}
               </div>
             </div>
             <div class="sp-sent hidden" id="spSent"></div>
-            <!-- Under a guest's free report only (showGuestSaveCard): the paid option, so a shopper checking more cars sees a price -->
-            <button class="sp-buy hidden" id="spBuy" onclick="track('select_plan_link',{source:'guest_save_card'});openBuy()">Checking more cars? <u>5 full reports for $1.99</u> ›</button>
           </div>
 
           <!-- Owner ratings for this model year, and the invite to add one (renderOwnerCard) -->
@@ -990,7 +1003,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.03';
+const APP_VERSION='2026.12.09';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1857,6 +1870,13 @@ function signupPromptHome(){
   signupPromptAnchor().after(el);
   el.classList.remove('guest-save');
   document.getElementById('spBuy').classList.add('hidden');
+  document.getElementById('spSaveLink').classList.add('hidden');
+}
+// Guest save card: the free-account form stays folded behind the link under the $1.99 button
+function showGuestSaveForm(){
+  track('signup_prompt_click',Object.assign({source:'post_report',prompt:'guest_save'},gradeParams()));
+  document.getElementById('spSaveLink').classList.add('hidden');
+  document.getElementById('spForm').classList.remove('hidden');
 }
 function showGuestSaveCard(){
   const el=document.getElementById('signupPrompt');
@@ -1865,18 +1885,60 @@ function showGuestSaveCard(){
   el.classList.add('guest-save');
   setupSignupForm();
   setGuestMode(false);
-  document.getElementById('spHead').textContent='Save this report';
-  document.getElementById('spSub').textContent='Create a free account to keep it, and get 1 more free report. No card needed.';
+  // Lead with the pack: only 1 of 53 guests tapped the old small $1.99 line (Dec 2026)
+  document.getElementById('spHead').textContent='Checking more cars?';
+  document.getElementById('spSub').textContent=`Get full reports on 5 more cars for ${PAYWALL_PRICE}. Credits never expire.`;
   document.getElementById('spPerks').innerHTML='';
+  document.getElementById('spForm').classList.add('hidden');
   document.getElementById('spBuy').classList.remove('hidden');
+  document.getElementById('spSaveLink').classList.remove('hidden');
+  document.getElementById('compareOffer').classList.add('hidden');
   el.classList.remove('hidden');
   saveAfterSignup=currentResult;
   track('paywall_view',{source:'guest_save_card',signed_in:'no'});
   track('signup_prompt_shown',Object.assign({source:'post_report',prompt:'guest_save'},gradeParams()));
 }
 
+// ── COMPARING CARS: $1.99 pack offer ──
+// ~170 visitors loaded 3+ grades in a week (Dec 2026) but nothing offered them the pack then.
+// From the 3rd different car (kept for a day), when the next report would cost money:
+// signed out with the free report used, or signed in with 0 credits and no unlimited plan.
+const CARS_SEEN_KEY='gmc_cars_seen';
+function carsSeenList(){
+  try{
+    const d=JSON.parse(store.get(CARS_SEEN_KEY)||'null');
+    if(d && Date.now()-d.t<864e5 && Array.isArray(d.cars)) return d.cars;
+  }catch(e){}
+  return [];
+}
+function carsSeenCount(){ return carsSeenList().length; }
+function noteCarSeen(v){
+  const k=guestCarKey(v); if(!k) return;
+  const cars=carsSeenList();
+  if(!cars.includes(k)) cars.push(k);
+  store.set(CARS_SEEN_KEY,JSON.stringify({t:Date.now(),cars:cars.slice(-20)}));
+}
+let compareDismissed=false;
+function dismissCompareOffer(){
+  compareDismissed=true;
+  document.getElementById('compareOffer').classList.add('hidden');
+  track('compare_offer_dismissed',{cars_seen:String(carsSeenCount())});
+}
+function renderCompareOffer(found){
+  const el=document.getElementById('compareOffer');
+  const nextCosts=currentUser ? outOfCredits() : !guestFreeAvailable();
+  const n=carsSeenCount();
+  const show=found && !showingExample && !compareDismissed && nextCosts && n>=3;
+  el.classList.toggle('hidden',!show);
+  if(!show) return;
+  document.getElementById('coHead').textContent=`Comparing cars? That's ${n} so far`;
+  track('paywall_view',{source:'compare_offer',cars_seen:String(n),signed_in:currentUser?'yes':'no'});
+}
+
 function onGradeShown(found){
   document.getElementById('exampleBanner').classList.toggle('hidden',!showingExample);
+  if(found && !showingExample) noteCarSeen(currentVehicle);
+  renderCompareOffer(found);
   signupPromptHome();
   const offer=!currentUser && found && !showingExample;
   document.getElementById('signupPrompt').classList.toggle('hidden',!offer);
