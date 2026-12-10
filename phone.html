@@ -1046,7 +1046,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.10a';
+const APP_VERSION='2026.12.10b';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -2010,8 +2010,8 @@ function guestFreeAvailable(){
   const used=store.get(GUEST_KEY);
   return !used || used===guestCarKey(currentVehicle);
 }
-function goToGuestReport(){
-  track('signup_prompt_click',Object.assign({source:'post_grade',prompt:'guest_teaser'},gradeParams()));
+function goToGuestReport(source='post_grade'){
+  track('signup_prompt_click',Object.assign({source,prompt:'guest_teaser'},gradeParams()));
   // One tap: the mileage box is optional, and 16 of the 55 people sent to it never opened
   // the report (Dec 2026). They can add mileage and price from inside the report.
   document.getElementById('signupPrompt').classList.add('hidden');
@@ -3524,7 +3524,15 @@ async function purchaseBundle(bundleType, srcBtn){
   markLookupStart('car_link');
   show('loading');
   if(!await fillSearch(make,model,year)){ show('search'); return; }
+  // report=1 (homepage "See my free report"): open the free report too. Wait for sign-in to
+  // settle first, so this only ever opens a guest's free report and never spends a credit.
+  const wantReport=q.get('report')==='1';
+  const authKnown=wantReport && await new Promise(done=>{
+    const unsub=auth.onAuthStateChanged(()=>{ done(true); setTimeout(()=>unsub()); });
+    setTimeout(()=>done(false),3000);
+  });
   await checkGrade();
+  if(authKnown && currentResult?.grade && guestFreeAvailable()) goToGuestReport('home_hero');
 })();
 function toast(msg){
   const t=document.getElementById('toast');

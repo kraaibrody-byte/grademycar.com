@@ -135,6 +135,19 @@
     }
   });
 
+  // Same rule as guestFreeAvailable() in phone.html, which checks again before opening it
+  function freeReportLeft(v) {
+    try {
+      if (window.gmcSignedIn || localStorage.getItem('gmc_has_account')) return false;
+      const used = localStorage.getItem('gmc_guest_report');
+      return !used || used === `${v.year}|${v.make}|${v.model}`.toLowerCase();
+    } catch (e) { return !window.gmcSignedIn; }
+  }
+
+  $('hg-full').addEventListener('click', () => {
+    track('hero_report_click', { free: $('hg-actions').classList.contains('free') ? 'yes' : 'no' });
+  });
+
   function render({ year, make, model, rating }, live) {
     const name = `${year} ${fmtMake(make)} ${fmtModel(model)}`;
     shown = { year, make, model, name, rating, topIssue: window.GMCIssues ? GMCIssues.headlineIssue(rating.issues) : null, deal: null };
@@ -176,8 +189,12 @@
     }
 
     const q = new URLSearchParams({ year, make, model, src: live ? 'home_hero' : 'home_example' });
+    // Free report still available: one big button that opens it in one tap (report=1 in phone.html)
+    const free = live && !noGrade && freeReportLeft({ year, make, model });
+    if (free) q.set('report', '1');
+    $('hg-actions').classList.toggle('free', free);
     $('hg-full').href = `/phone.html?${q}`;
-    $('hg-full').textContent = rating.ungraded ? 'See more →' : 'Full report →';
+    $('hg-full').textContent = free ? 'See my free report' : rating.ungraded ? 'See more →' : 'Full report →';
     $('hg-rate').href = `/phone.html?${new URLSearchParams({ rate: 1, year, make, model, src: live ? 'home_hero' : 'home_example' })}`;
     $('hg-rate').textContent = rating.ungraded ? 'Own one? Rate it →' : 'Own one? Rate it and get a free full report →';
     if (rating.ungraded) {
