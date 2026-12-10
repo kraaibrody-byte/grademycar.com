@@ -1049,7 +1049,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.10d';
+const APP_VERSION='2026.12.10e';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -2052,8 +2052,11 @@ function goToGuestReport(source='post_grade'){
   // One tap: the mileage box is optional, and 16 of the 55 people sent to it never opened
   // the report (Dec 2026). They can add mileage and price from inside the report.
   document.getElementById('signupPrompt').classList.add('hidden');
-  unlockPremium();
-  document.getElementById('premiumLoading').scrollIntoView({block:'center'});
+  // From the homepage this page is new to them, so start at the grades with the report open
+  // below (skipping past them was confusing). From the grade itself, jump to the report.
+  const atTop=source==='home_hero';
+  unlockPremium(atTop);
+  if(!atTop) document.getElementById('premiumLoading').scrollIntoView({block:'center'});
 }
 // From inside the report: back to the mileage and price boxes, then update the same report
 let updatingReport=false;
@@ -2748,7 +2751,7 @@ function shareGrade(){
 }
 
 // ── 9. UNLOCK PREMIUM REPORT ─────────────────────────────────────────────────
-async function unlockPremium(){
+async function unlockPremium(stayAtTop=false){
   if(!currentVehicle){ toast('Search for a car first'); return; }
   const mileage=Number(document.getElementById('premMileage').value);
   const price=Number(document.getElementById('premPrice').value)||0;
@@ -2850,7 +2853,7 @@ async function unlockPremium(){
     document.getElementById('premiumLoading').classList.add('hidden');
     document.getElementById('premiumResults').classList.remove('hidden');
     document.getElementById('addDetails').classList.toggle('hidden',!guest||(mileage>0&&price>0));
-    if(guest) document.getElementById('premiumResults').scrollIntoView({block:'start'});
+    if(guest && stayAtTop!==true) document.getElementById('premiumResults').scrollIntoView({block:'start'});
     updatingReport=false;
     if(guest) showGuestSaveCard();
 
