@@ -67,3 +67,10 @@ FROM clean WHERE event_name IN ('unlock_attempt', 'unlock_report') GROUP BY even
 -- 4) Checkout funnel (starts are not payments).
 SELECT event_name, COUNT(*) AS events, COUNT(DISTINCT COALESCE(user_id, user_pseudo_id)) AS users
 FROM clean WHERE event_name IN ('select_plan', 'begin_checkout', 'purchase') GROUP BY event_name;
+
+-- 5) $9.99 pack price test: people per arm at each step. Sales come from Stripe (see ANALYTICS.md).
+SELECT p(event_params, 'price_test') AS arm,
+  COUNT(DISTINCT IF(event_name = 'paywall_view' AND p(event_params, 'source') = 'guest_save_card' AND p(event_params, 'in_test') = 'yes', user_pseudo_id, NULL)) AS saw_offer,
+  COUNT(DISTINCT IF(event_name = 'select_plan', user_pseudo_id, NULL)) AS tapped_any_plan,
+  COUNT(DISTINCT IF(event_name = 'begin_checkout', user_pseudo_id, NULL)) AS started_checkout
+FROM clean WHERE p(event_params, 'price_test') IS NOT NULL GROUP BY arm;
