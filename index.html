@@ -1509,8 +1509,9 @@
                         <span id="hg-issue-text">Transmission slipping / rough shifting</span>
                         <span class="lp-issue-meta" id="hg-issue-meta">1,468 reports · Recall issued</span>
                     </div>
-                    <div class="lp-result-actions">
+                    <div class="lp-result-actions" id="hg-actions">
                         <a class="lp-btn lp-btn-dark" id="hg-full" href="/phone.html?year=2014&make=ford&model=focus&src=home_hero">Full report →</a>
+                        <span class="lp-free-note">No account needed. Then 5 for $1.99.</span>
                         <button type="button" class="lp-btn lp-btn-ghost-dark" id="hg-share">Share</button>
                     </div>
                     <a class="lp-rate-link" id="hg-rate" href="/phone.html?rate=1&year=2014&make=ford&model=focus&src=home_hero">Own one? Rate it and get a free full report →</a>
@@ -2407,6 +2408,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // phone.html's guest checkout uses an anonymous account; here that's still signed out
         const user = rawUser && rawUser.isAnonymous ? null : rawUser;
         currentUser = user;
+        window.gmcSignedIn = !!user; // home.js: no "free report" button for account holders
         updateUIForAuthState(user);
         
         // Call the function we just added above

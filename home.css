@@ -105,6 +105,13 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Robo
 .lp-issue-meta { font-size: 12.5px; color: var(--lp-muted); font-weight: 550; }
 .lp-result-actions { display: flex; gap: 10px; margin-top: 14px; }
 .lp-result-actions .lp-btn { flex: 1; }
+/* Signed-out visitor with their free report left: one big button, with the price under it */
+.lp-free-note { display: none; font-size: 13px; color: var(--lp-muted); text-align: center; }
+.lp-result-actions.free { flex-direction: column; align-items: stretch; gap: 8px; }
+.lp-result-actions.free .lp-btn { flex: none; }
+.lp-result-actions.free #hg-full { height: 52px; font-size: 16px; background: var(--lp-accent); box-shadow: 0 6px 20px rgba(79, 70, 229, .35); }
+.lp-result-actions.free #hg-full:hover { background: #4338CA; }
+.lp-result-actions.free .lp-free-note { display: block; }
 .lp-rate-link { display: block; margin-top: 12px; font-size: 14px; font-weight: 700; color: var(--lp-accent, #4F46E5); text-decoration: none; }
 .lp-rate-link:hover { text-decoration: underline; }
 .lp-rate { padding: 72px 0; }

@@ -31,6 +31,17 @@ that actually did the thing: Firebase Authentication for accounts, Stripe for pa
 | `purchase_returned` | The browser came back from Stripe to the app. Not a payment, can be reloaded |
 | `extension_store_click` | They clicked a Chrome Web Store link on the homepage. `link_location` = `extension_section` or `footer`. Not an install (installs are only in the Web Store dashboard) |
 
+## $9.99 Before You Buy Pack price test
+
+Who is in it: signed-out visitors who open their free report on a car the pack can be built for.
+Half of browsers (`PACK_SHARE` in phone.html) see the pack, half see the old $1.99 button.
+
+- `price_test` (`pack` or `control`) is on `paywall_view`, `select_plan`, `select_plan_link`, `begin_checkout`,
+  `pack_view`. Count viewers with `paywall_view`, `source = 'guest_save_card'`, `in_test = 'yes'`.
+- Sales and dollars: Stripe, live mode, Checkout Session metadata `priceTest` and `bundleType`. Leave out `internal = true`.
+- To check a version yourself: `phone.html?internal=1&price_test=pack` (or `control`).
+- **Decide at 100 pack viewers.** 0 pack sales: change the offer. Otherwise keep whichever arm makes more dollars per viewer.
+
 ## Reliability pages (`/reliability/`, static SEO pages)
 
 `reliability/track.js` (added by `scripts/build-seo-pages.js`, so every regenerated page has it) uses the

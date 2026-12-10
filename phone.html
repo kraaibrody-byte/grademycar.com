@@ -193,6 +193,8 @@ h1{font-size:32px;line-height:1.05;margin:8px 0 9px;letter-spacing:-1.5px;color:
 .modal input{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 13px;margin-bottom:10px;outline:none;font-size:16px}
 .primary:disabled{opacity:.6;cursor:default}
 button.credits-chip{border:0;cursor:pointer}
+/* The report opens on what owners report and what to check, as the card promised */
+#addDetails,#ownerReports{order:-1}
 .buy-link{display:block;text-align:center;font-size:12px;color:var(--blue);font-weight:700;margin-top:10px;cursor:pointer;background:none;border:0;width:100%;padding:6px}
 /* Buy credits screen */
 .plan{position:relative;display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;cursor:pointer;color:var(--ink)}
@@ -275,6 +277,7 @@ button.credits-chip{border:0;cursor:pointer}
 .sample-lbl{font-size:10px;color:var(--muted);font-weight:650;margin-top:4px}
 .sample-foot{font-size:11px;color:var(--muted);margin-top:10px;text-align:center}.sample-foot b{color:var(--blue)}
 .ghost{width:100%;margin-top:10px;height:44px;border:1.5px solid #ffffff55;background:transparent;color:#fff;border-radius:15px;font-weight:700;font-size:14px;cursor:pointer}
+.home-price{display:block;border:0;background:none;padding:0;margin:-4px 0 12px;font:inherit;font-size:14px;font-weight:700;color:#166534;text-align:left}
 .hero .hero-note{font-size:11px;color:#C7D2FE;margin:12px 0 0;line-height:1.45}
 /* Home: lookup above the fold */
 .home-h1{font-size:28px;line-height:1.1;margin:0 0 14px;letter-spacing:-1px}
@@ -313,6 +316,31 @@ button.credits-chip{border:0;cursor:pointer}
 .signup-prompt .sp-inapp b{display:inline;font-size:12px;margin:0}
 .sp-more{font-size:12px;color:var(--blue);font-weight:650;margin-top:10px;cursor:pointer;display:inline-block}
 .signup-prompt #spBuy{margin:6px 0 2px}
+/* Before You Buy Pack (pack.js) */
+.pack-offer ul{margin:6px 0 8px;padding:0;list-style:none;font-size:13px;color:#334155;line-height:1.5}
+.pack-offer li{padding:3px 0 3px 20px;position:relative}
+.pack-offer li:before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:800}
+.pack-offer .pk-sample{font-size:12.5px;color:#475569;background:#fff;border:1px solid #D1FAE5;border-radius:11px;padding:9px 11px;margin:0 0 10px;line-height:1.45}
+.pack-offer .pk-promise{font-size:11.5px;color:var(--muted);text-align:center;margin:7px 0 0}
+.pack-card{background:#fff;border:1.5px solid #A7F3D0;border-radius:19px;padding:16px}
+.pack-card h3{margin:4px 0 10px;font-size:18px;color:var(--navy)}
+.pack-card h4{margin:0 0 6px;font-size:14px;color:var(--navy)}
+.pack-card section{border-top:1px solid #EEF0F4;padding:14px 0 2px;margin-top:12px}
+.pack-card ol,.pack-card ul{margin:0;padding-left:20px;font-size:13px;color:#334155;line-height:1.5}
+.pack-card li{padding:3px 0}
+.pack-card .pk-tag{font-size:11px;font-weight:800;color:var(--green);text-transform:uppercase;letter-spacing:.05em}
+.pack-card .pk-miles{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--muted)}
+.pack-card .pk-miles input{width:130px;height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px}
+.pack-card .pk-btn{height:44px;font-size:14px;margin-top:10px}
+.pack-card .pk-checks{list-style:none;padding:0}
+.pack-card .pk-checks label{display:flex;gap:9px;align-items:flex-start;cursor:pointer}
+.pack-card .pk-checks input{margin:2px 0 0;width:18px;height:18px;flex:none}
+.pack-card small{display:block;color:var(--muted);font-size:11.5px}
+.pack-card .pk-cost{font-size:13px;color:#334155;margin-bottom:8px;line-height:1.45}
+.pack-card .pk-cost b{display:block;color:var(--navy)}
+.pack-card p{font-size:13px;margin:6px 0}
+.pack-card blockquote{margin:0;background:#F0FDF4;border-radius:11px;padding:11px 13px;font-size:13px;line-height:1.5;color:#14532D}
+.pack-card .pk-fine{font-size:11px;color:var(--muted);line-height:1.45;margin-top:12px}
 .compare-offer{position:relative;background:#F0FDF4;border:1.5px solid #A7F3D0;border-radius:19px;padding:14px 16px}
 .compare-offer b{display:block;font-size:14px;color:var(--navy);margin:0 26px 3px 0}
 .compare-offer #coSub{font-size:13px;color:#64748B;margin:2px 0 10px}
@@ -395,7 +423,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
   /* Results: the grade on top, then the free-report signup beside the unlock form
      (owner ratings below them), then the report. order keeps the source untouched. */
   .res-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;padding:20px max(24px,calc((100% - var(--w))/2)) 0}
-  .res-body>.example-banner,.res-body>.res-card:not(#premiumUnlockSection),#notFoundCard,#premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{grid-column:1/-1}
+  .res-body>.example-banner,.res-body>.res-card:not(#premiumUnlockSection),#notFoundCard,#packCard,#premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{grid-column:1/-1}
   #ownerCard,#notFoundCard{order:1}
   #premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{order:2}
   .res-body:not(:has(#signupPrompt.hidden)) #ownerCard{grid-column:1/-1}
@@ -404,6 +432,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
   .res-body:has(#signupPrompt.hidden):has(#ownerCard.hidden) .prem-inputs>div{flex:1}
   .gc{width:84px;height:84px;font-size:28px}
   #premiumResults:not(.hidden){display:grid!important;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  #ownerReports{order:0}
+  #addDetails{grid-column:1/-1}
   #premiumResults>.risk-card,#premiumResults>.est-note,#premiumResults>.nhtsa-card{grid-column:1/-1}
   #premiumResults:has(#issuesSection.hidden) #ownerReports,#premiumResults:has(#ownerReports.hidden) #issuesSection{grid-column:1/-1}
   .res-body>div:last-child{display:flex;gap:12px;max-width:560px;width:100%;justify-self:center}
@@ -509,6 +539,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
         </div>
         <div class="page">
           <h1 class="home-h1">Don't buy a lemon.<br><span style="color:var(--blue)">Grade it first.</span></h1>
+          <!-- Price up front for signed-out visitors; text set by updateHomePrice() -->
+          <button class="home-price" id="homePrice" onclick="homePriceTap()">Your first full report is free. Then 5 for $1.99.</button>
           <!-- One tap to a real grade. Edit these to match recent posts; the grades shown
                here are refreshed from the live data on load (loadPopular). -->
           <div class="pop-lbl">Tap a car to see its grade</div>
@@ -686,11 +718,19 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <b id="spHead">Your first full report is free</b>
             <div id="spSub" style="font-size:13px;color:#64748B;margin:2px 0 6px">Free with an account. No card needed.</div>
             <!-- Under a guest's free report only (showGuestSaveCard): the paid option leads, the free account is the smaller link -->
-            <button class="primary hidden" id="spBuy" onclick="track('select_plan_link',{source:'guest_save_card'});purchaseBundle('starter',this)">Get 5 full reports · $1.99</button>            <span class="sp-more hidden" id="spSaveLink" onclick="showGuestSaveForm()">Or save this report with a free account (+1 free report) ›</span>
+            <!-- Price test: half of guests see the $9.99 pack for this car here instead of #spBuy (showGuestSaveCard) -->
+            <div class="pack-offer hidden" id="packOffer">
+              <ul id="packPerks"></ul>
+              <div class="pk-sample" id="packSample"></div>
+              <button class="primary" id="packBuy" onclick="track('select_plan_link',{source:'guest_save_card',item_id:'pack'});purchaseBundle('pack',this)">Get the Before You Buy Pack · $9.99</button>
+              <div class="pk-promise">Not useful? Full refund within 14 days.</div>
+              <span class="sp-more" id="packAltBuy" onclick="track('select_plan_link',{source:'guest_save_card',item_id:'starter'});purchaseBundle('starter',this)">Just want 5 more reports? $1.99 ›</span>
+            </div>
+            <button class="primary hidden" id="spBuy" onclick="track('select_plan_link',{source:this.dataset.source||'guest_save_card'});purchaseBundle('starter',this)">Get 5 full reports · $1.99</button>            <span class="sp-more hidden" id="spSaveLink" onclick="showGuestSaveForm()">Or save this report with a free account (+1 free report) ›</span>
             <div id="spForm">
               <ul class="sp-perks" id="spPerks"></ul>
-              <!-- First report for signed-out visitors: no form, just a jump to the mileage box (guestFreeAvailable) -->
-              <button class="primary hidden" id="spGuestBtn" onclick="goToGuestReport()">See the full report free</button>
+              <!-- First report for signed-out visitors: no form, opens the report in one tap (guestFreeAvailable) -->
+              <button class="primary hidden" id="spGuestBtn" onclick="goToGuestReport()">See my free report</button>
               <div id="spAuth">
               <!-- Inside Instagram/Facebook: email links open in another browser and Google is blocked,
                    so these visitors sign up with a password right here (signupPromptPassword) -->
@@ -718,6 +758,9 @@ select.prem-input{-webkit-appearance:none;appearance:none}
 
           <!-- Owner ratings for this model year, and the invite to add one (renderOwnerCard) -->
           <div class="owner-card hidden" id="ownerCard"></div>
+
+          <!-- The Before You Buy Pack, once it's paid for (renderPack) -->
+          <div class="pack-card hidden" id="packCard"></div>
 
           <!-- Not found notice -->
           <div id="notFoundCard" class="info-card hidden">⚠ We don't have specific data for this make/model yet. Grades may be limited.</div>
@@ -757,6 +800,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
 
           <!-- Premium results -->
           <div id="premiumResults" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+
+            <button class="buy-link hidden" id="addDetails" onclick="addReportDetails()">Have a car in mind? Add its mileage and price ›</button>
 
             <!-- Deal score -->
             <div class="deal-card" id="dealCard">
@@ -956,6 +1001,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
 <script src="/issue-themes.js"></script>
 <script src="/nhtsa-lookup.js"></script>
 <script src="/share-card.js"></script>
+<script src="/pack.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.13.0/firebase-app-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.13.0/firebase-auth-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.13.0/firebase-database-compat.min.js"></script>
@@ -1003,7 +1049,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.09c';
+const APP_VERSION='2026.12.10d';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1041,6 +1087,10 @@ if(!NO_ANALYTICS){
 // Funnel events (view in Firebase console → Analytics → Events)
 function track(name, params){
   const p=Object.assign({app:'phone'}, GA?GA.common():{}, params||{});
+  // Which price they were shown (priceArm), once they're in the $9.99 pack test
+  if(/^(paywall_view|select_plan|select_plan_link|begin_checkout|pack_view|pack_copy_text)$/.test(name)){
+    const arm=store.get('gmc_price_test'); if(arm) p.price_test=arm;
+  }
   if(NO_ANALYTICS){ console.debug('[GMC track]',name,p); return; }
   try{ if(analytics) analytics.logEvent(name, p); }catch(e){}
 }
@@ -1048,6 +1098,7 @@ function track(name, params){
 // the Stripe webhook, so begin_checkout and purchase line up)
 const PLANS={
   starter: {item_id:'starter', item_name:'5 Report Credits',  price:1.99},
+  pack:    {item_id:'pack',    item_name:'Before You Buy Pack', price:9.99},
   value:   {item_id:'value',   item_name:'15 Report Credits', price:4.99},
   weekend: {item_id:'weekend', item_name:'48-Hour Unlimited', price:14.99},
   extended:{item_id:'extended',item_name:'2-Week Unlimited',  price:29.99},
@@ -1414,7 +1465,7 @@ function finishSignIn(){
   runPendingBundle();
 }
 // A plan tapped while signed out (purchaseBundle), opened once the account exists
-const BUNDLE_IDS=['starter','value','weekend','extended'];
+const BUNDLE_IDS=['starter','pack','value','weekend','extended'];
 let pendingBundle=null;
 function runPendingBundle(){
   const b=pendingBundle; pendingBundle=null;
@@ -1485,11 +1536,13 @@ async function claimGuestCredits(){
     }
   }catch(e){ console.warn('[GMC] claimGuestCredits failed',e); }
 }
+if(store.get('gmc_has_account')) document.getElementById('homePrice').classList.add('hidden');
 auth.onAuthStateChanged(rawUser=>{
   const anon=!!(rawUser&&rawUser.isAnonymous);
   guestUser=anon?rawUser:null;
   const user=anon?null:rawUser;
   currentUser=user;
+  authSettled=true;
   if(user) store.set('gmc_has_account','1');
   // GA user_id is the Firebase uid (an opaque id, never the email), so one person's
   // phone and laptop count as one user
@@ -1500,6 +1553,7 @@ auth.onAuthStateChanged(rawUser=>{
   btn.setAttribute('aria-label',user?'Account':'Sign in');
   btn.style.visibility='';
   userCredits=null; hasUnlimited=false;
+  packs={}; packsUid=null; renderPack();
   updateCreditsDisplay();
   updateUnlimitedNote();
   detachListeners();
@@ -1544,8 +1598,83 @@ async function refreshCredits(){
     console.warn('[GMC] checkReportAccess failed',e);
     userCredits=null; hasUnlimited=false;
   }
+  loadPacks(); // not awaited: credits shouldn't wait on it
   updateCreditsDisplay();
   updateUnlimitedNote();
+}
+
+// ── BEFORE YOU BUY PACK ($9.99) ──
+// Price test, started Dec 2026: under a guest's free report, PACK_SHARE of browsers see the
+// pack for that car (with the $1.99 reports as the small option) and the rest see the $1.99
+// reports as before. ?price_test=pack or ?price_test=control forces one for checking.
+const PACK_SHARE=0.5;
+const PACK_PRICE='$9.99';
+let packs={}, packsUid=null;   // users/{uid}/packs, written only by the Stripe webhook
+let packJustPaid=false;
+let sessionArm=null;           // used when storage is blocked
+function priceArm(){
+  let arm=store.get('gmc_price_test')||sessionArm;
+  if(arm!=='pack'&&arm!=='control'){
+    arm=Math.random()<PACK_SHARE?'pack':'control';
+    store.set('gmc_price_test',arm);
+  }
+  return sessionArm=arm;
+}
+(function forcePriceArm(){
+  const f=new URLSearchParams(location.search).get('price_test');
+  if(f==='pack'||f==='control') store.set('gmc_price_test',sessionArm=f);
+})();
+async function loadPacks(){
+  const u=payer();
+  if(!u) return;
+  try{
+    const snap=await rtdb.ref(`users/${u.uid}/packs`).once('value');
+    packs=snap.val()||{}; packsUid=u.uid;
+  }catch(e){ console.warn('[GMC] loading packs failed',e); }
+  renderPack();
+}
+function hasPack(v){ const u=payer(); return !!(u && packsUid===u.uid && v && packs[GMCPack.carKey(v)]); }
+function packData(){
+  const v=currentVehicle;
+  return GMCPack.build({name:vehicleName(v),rating:v.rating,mileage:document.getElementById('premMileage').value});
+}
+let packShown='';
+function renderPack(){
+  const el=document.getElementById('packCard'), v=currentVehicle;
+  const show=!!v && !showingExample && hasPack(v) && GMCPack.available(v.rating);
+  el.classList.toggle('hidden',!show);
+  if(!show){ packShown=''; return; }
+  const key=GMCPack.carKey(v);
+  // Credits refresh several times after a payment; don't wipe ticked boxes each time
+  if(packShown!==key){ el.innerHTML=GMCPack.html(packData()); packShown=key; track('pack_view',{make:v.make,model:v.model,year:String(v.year)}); }
+  if(packJustPaid){ packJustPaid=false; toast('Your pack is ready'); el.scrollIntoView({block:'start'}); }
+}
+function setPackMileage(val){
+  document.getElementById('premMileage').value=val;
+  const el=document.getElementById('packCard');
+  // The checks can reorder with the mileage, so keep ticked boxes by their text
+  const ticked=new Set([...el.querySelectorAll('.pk-checks input:checked')].map(i=>i.parentElement.textContent));
+  el.innerHTML=GMCPack.html(packData());
+  el.querySelectorAll('.pk-checks input').forEach(i=>{ i.checked=ticked.has(i.parentElement.textContent); });
+}
+async function copySellerText(){
+  track('pack_copy_text');
+  try{ await navigator.clipboard.writeText(GMCPack.sellerText(packData())); toast('Copied. Paste it in a text'); }
+  catch(e){ toast('Couldn\'t copy. Press and hold the text instead'); }
+}
+// The offer itself, inside the guest save card
+function showPackOffer(){
+  const v=currentVehicle, name=vehicleName(v), b=packData();
+  document.getElementById('spHead').textContent=`Thinking of buying a ${name}?`;
+  document.getElementById('spSub').textContent='The Before You Buy Pack gets you ready to talk to the seller:';
+  document.getElementById('packPerks').innerHTML=[
+    `${b.questions.length} questions to ask, ready to text`,
+    `A test-drive checklist built from what ${name} owners complain about`,
+    'What to say to negotiate the price',
+    'Full reports on 5 more cars',
+  ].map(t=>`<li>${esc(t)}</li>`).join('');
+  document.getElementById('packSample').innerHTML=`<i>Question 1:</i> “${esc(b.questions[0])}”`;
+  document.getElementById('packOffer').classList.remove('hidden');
 }
 
 function updateCreditsDisplay(){
@@ -1556,7 +1685,25 @@ function updateCreditsDisplay(){
   else if(userCredits!==null){ chip.textContent=`${userCredits} credit${userCredits!==1?'s':''}`; chip.className='credits-chip'+(userCredits<=0?' empty':''); }
   else { chip.classList.add('hidden'); }
 }
+// Price line on the first screen: only for signed-out visitors who haven't paid.
+// Once the free report is used it becomes a link to the packs.
+let authSettled=false;
+function homePriceUsed(){ return !!store.get(GUEST_KEY); }
+function updateHomePrice(){
+  const el=document.getElementById('homePrice'), used=homePriceUsed();
+  // Don't flash it at account holders while their sign-in loads
+  const loading=!authSettled && !!store.get('gmc_has_account');
+  el.classList.toggle('hidden',loading || !!currentUser || guestPaid());
+  el.textContent=used?`Get 5 full reports for ${PAYWALL_PRICE} ›`:`Your first full report is free. Then 5 for ${PAYWALL_PRICE}.`;
+  el.style.cursor=used?'pointer':'default';
+}
+function homePriceTap(){
+  if(!homePriceUsed()) return;
+  track('home_price_click');
+  openBuy();
+}
 function updateUnlimitedNote(){
+  updateHomePrice();
   const note=document.getElementById('unlimitedNote');
   if(payer() && hasUnlimited){ note.classList.remove('hidden'); }
   else { note.classList.add('hidden'); }
@@ -1900,17 +2047,32 @@ function guestFreeAvailable(){
   const used=store.get(GUEST_KEY);
   return !used || used===guestCarKey(currentVehicle);
 }
-function goToGuestReport(){
-  track('signup_prompt_click',Object.assign({source:'post_grade',prompt:'guest_teaser'},gradeParams()));
+function goToGuestReport(source='post_grade'){
+  track('signup_prompt_click',Object.assign({source,prompt:'guest_teaser'},gradeParams()));
+  // One tap: the mileage box is optional, and 16 of the 55 people sent to it never opened
+  // the report (Dec 2026). They can add mileage and price from inside the report.
+  document.getElementById('signupPrompt').classList.add('hidden');
+  unlockPremium();
+  document.getElementById('premiumLoading').scrollIntoView({block:'center'});
+}
+// From inside the report: back to the mileage and price boxes, then update the same report
+let updatingReport=false;
+function addReportDetails(){
+  updatingReport=true;
+  track('report_add_details',gradeParams());
+  document.getElementById('premiumResults').classList.add('hidden');
+  document.getElementById('signupPrompt').classList.add('hidden');
+  document.getElementById('premiumUnlockSection').classList.remove('hidden');
+  document.getElementById('unlockBtn').textContent='Update my report';
   const m=document.getElementById('premMileage');
-  m.scrollIntoView({behavior:'smooth',block:'center'});
-  setTimeout(()=>m.focus({preventScroll:true}),400);
+  m.scrollIntoView({block:'center'});
+  m.focus({preventScroll:true});
 }
 // Teaser (no form) while the free report is available, the sign-up form otherwise
 function setGuestMode(guest){
   document.getElementById('spGuestBtn').classList.toggle('hidden',!guest);
   document.getElementById('spAuth').classList.toggle('hidden',guest);
-  document.getElementById('spSub').textContent=guest?'Free. No account needed.':'Free with an account. No card needed.';
+  document.getElementById('spSub').textContent=guest?`First report free, no account needed. Then 5 for ${PAYWALL_PRICE}.`:'Free with an account. No card needed.';
 }
 // The card moves under the report after a guest unlock; this puts it back on the next grade
 let spAnchor=null;
@@ -1924,6 +2086,7 @@ function signupPromptHome(){
   el.classList.remove('guest-save');
   document.getElementById('spBuy').classList.add('hidden');
   document.getElementById('spSaveLink').classList.add('hidden');
+  document.getElementById('packOffer').classList.add('hidden');
 }
 // Guest save card: the free-account form stays folded behind the link under the $1.99 button
 function showGuestSaveForm(){
@@ -1943,12 +2106,18 @@ function showGuestSaveCard(){
   document.getElementById('spSub').textContent=`Get full reports on 5 more cars for ${PAYWALL_PRICE}. Credits never expire.`;
   document.getElementById('spPerks').innerHTML='';
   document.getElementById('spForm').classList.add('hidden');
-  document.getElementById('spBuy').classList.remove('hidden');
+  document.getElementById('spBuy').dataset.source='guest_save_card';
+  // $9.99 pack price test (priceArm). Cars the pack can't be built for, or already bought, stay out of it.
+  const inTest=GMCPack.available(currentVehicle?.rating) && !hasPack(currentVehicle);
+  const arm=inTest?priceArm():'';
+  document.getElementById('packOffer').classList.add('hidden');
+  if(arm==='pack') showPackOffer();
+  document.getElementById('spBuy').classList.toggle('hidden',arm==='pack');
   document.getElementById('spSaveLink').classList.remove('hidden');
   document.getElementById('compareOffer').classList.add('hidden');
   el.classList.remove('hidden');
   saveAfterSignup=currentResult;
-  track('paywall_view',{source:'guest_save_card',signed_in:'no'});
+  track('paywall_view',{source:'guest_save_card',signed_in:'no',in_test:inTest?'yes':'no'});
   track('signup_prompt_shown',Object.assign({source:'post_report',prompt:'guest_save'},gradeParams()));
 }
 
@@ -1989,8 +2158,10 @@ function renderCompareOffer(found){
 }
 
 function onGradeShown(found){
+  updatingReport=false;
   document.getElementById('exampleBanner').classList.toggle('hidden',!showingExample);
   if(found && !showingExample) noteCarSeen(currentVehicle);
+  packShown=''; renderPack();
   renderCompareOffer(found);
   signupPromptHome();
   const offer=!currentUser && found && !showingExample;
@@ -2005,6 +2176,20 @@ function onGradeShown(found){
     document.getElementById('spHead').textContent=hasUnlimited?'Save your unlimited pass':`Save your ${userCredits} credit${userCredits!==1?'s':''}`;
     document.getElementById('spSub').textContent='They\'re only on this phone right now. Create a free account to keep them.';
     document.getElementById('spPerks').innerHTML='';
+  }
+  // The price sits right under the grade, so people see it before opening a report.
+  // price_note_shown = the line under the free report; paywall_view = an actual buy button.
+  else if(guest){
+    track('price_note_shown',gradeParams());
+  }
+  // Free report used: the pack leads, with the free account below it. The comparing-cars
+  // card above already has the same button from the 3rd car on.
+  else if(document.getElementById('compareOffer').classList.contains('hidden')){
+    document.getElementById('spSub').textContent=`Get full reports on 5 cars for ${PAYWALL_PRICE}, or sign up for 1 more free.`;
+    const buy=document.getElementById('spBuy');
+    buy.dataset.source='post_grade';
+    buy.classList.remove('hidden');
+    track('paywall_view',Object.assign({source:'post_grade',signed_in:'no'},gradeParams()));
   }
   track('signup_prompt_shown',Object.assign({source:'post_grade',prompt:guest?'guest_teaser':'free_report'},gradeParams()));
 }
@@ -2035,13 +2220,10 @@ function renderSignupPerks(){
   const more=Math.max(0,issues.length-1), risk=riskIssue(r);
   const perks=[];
   const recalled=issues.slice(1).filter(i=>i.recall).length;
-  // Headline names this car and what's hidden, so the card reads as "the rest of
-  // this car's report", not a generic account pitch
+  // Headline speaks to someone shopping for this car; what's hidden is listed under it
   const name=currentVehicle?vehicleName(currentVehicle):'this car';
-  document.getElementById('spHead').textContent=more
-    ? `${more} more problem${more>1?'s':''} on the ${name}`
-    : `What to check on the ${name}`;
-  if(more) perks.push(`What they are${recalled?`, and which ${recalled>1?`${recalled} have a recall`:'one has a recall'} (dealers fix recalls free)`:''}`);
+  document.getElementById('spHead').textContent=`Buying this ${name}? See what to check first`;
+  if(more) perks.push(`${more} more reported problem${more>1?'s':''}${recalled?`, and which ${recalled>1?`${recalled} have a recall`:'one has a recall'} (dealers fix recalls free)`:''}`);
   if(risk) perks.push(`When ${risk.label.toLowerCase()} usually starts, and where this car falls`);
   if(issues.length) perks.push('What to check on a test drive');
   perks.push('Miles left and a deal score for the asking price');
@@ -2596,8 +2778,9 @@ async function unlockPremium(){
   const unlockBtn=document.getElementById('unlockBtn');
   if(guest){
     store.set(GUEST_KEY,guestCarKey(currentVehicle));
-    track('unlock_attempt',{make,model,year:String(year),guest:true,has_mileage:hasMileage});
-    track('unlock_report',{make,model,year:String(year),guest:true,unlimited:false,credit_spent:false,has_price:price>0,has_mileage:hasMileage});
+    // Adding mileage to a report that's already open isn't a second unlock
+    if(!updatingReport) track('unlock_attempt',{make,model,year:String(year),guest:true,has_mileage:hasMileage});
+    if(!updatingReport) track('unlock_report',{make,model,year:String(year),guest:true,unlimited:false,credit_spent:false,has_price:price>0,has_mileage:hasMileage});
   }else{
     if(creditsPending()){ toast('Adding your credits, one moment…'); return; }
     if(outOfCredits()){
@@ -2666,6 +2849,9 @@ async function unlockPremium(){
 
     document.getElementById('premiumLoading').classList.add('hidden');
     document.getElementById('premiumResults').classList.remove('hidden');
+    document.getElementById('addDetails').classList.toggle('hidden',!guest||(mileage>0&&price>0));
+    if(guest) document.getElementById('premiumResults').scrollIntoView({block:'start'});
+    updatingReport=false;
     if(guest) showGuestSaveCard();
 
   }catch(err){
@@ -2858,6 +3044,7 @@ function show(id){
   screens.forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));
   document.querySelectorAll('.app').forEach(x=>x.scrollTop=0);
   currentScreen=id;
+  if(id==='home') updateHomePrice();
 }
 
 // ── 11. MORE MENU ────────────────────────────────────────────────────────────
@@ -3248,11 +3435,17 @@ window.addEventListener('pageshow',e=>{
   document.querySelectorAll('.plan').forEach(b=>{ const id=b.dataset.bundle, per=b.querySelector('.plan-per'); if(per&&PLAN_PER[id]) per.textContent=PLAN_PER[id]; });
   document.getElementById('noCreditsBuy').textContent=`Unlock for ${PAYWALL_PRICE}`;
   document.querySelectorAll('#spBuy,#coBuy').forEach(b=>{ b.disabled=false; b.textContent=`Get 5 full reports · ${PAYWALL_PRICE}`; });
+  document.getElementById('packBuy').disabled=false;
+  document.getElementById('packBuy').textContent=`Get the Before You Buy Pack · ${PACK_PRICE}`;
+  document.getElementById('packAltBuy').textContent=`Just want 5 more reports? ${PAYWALL_PRICE} ›`;
   setUnlockLabel();
 });
 const PLAN_PER={starter:'$0.40 / report',value:'$0.33 / report',weekend:'2 days',extended:'14 days'};
 async function purchaseBundle(bundleType, srcBtn){
   if(checkoutBusy) return; // one Stripe session per tap
+  // The pack is for one car, so the server needs to know which
+  const packCar=bundleType==='pack'?currentVehicle:null;
+  if(bundleType==='pack' && !packCar){ toast('Search for a car first'); return; }
   // Which tier people tap, even if they then have to sign in first
   track('select_plan',{item_id:bundleType,signed_in:currentUser?'yes':guestUser?'guest':'no',...planParams(bundleType)});
   checkoutBusy=true;
@@ -3292,6 +3485,8 @@ async function purchaseBundle(bundleType, srcBtn){
     // attemptId lets the server reuse one Stripe session if this call is retried
     const attemptId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2));
     const res=await functions.httpsCallable('createCheckoutSession')({bundleType,sourceExtension:false,attemptId,
+      vehicle:packCar?{year:String(packCar.year),make:packCar.make,model:packCar.model,name:vehicleName(packCar)}:null,
+      priceTest:store.get('gmc_price_test')||null,
       gaClientId:ids.clientId||null,gaSessionId:ids.sessionId||null,internal:!!(GA&&GA.internal())});
     if(!res.data||!res.data.url) throw new Error('No checkout URL');
     // success.html reads this to send the buyer back to the phone app
@@ -3326,7 +3521,8 @@ async function purchaseBundle(bundleType, srcBtn){
     unsub();
     if(!u) return;
     if(paid){
-      toast('Purchase complete, updating your credits…');
+      packJustPaid=true;
+      toast('Purchase complete, updating your account…');
       track('purchase_returned');
       // Stripe webhook can take a few seconds to add the credits
       creditsPendingUntil=Date.now()+20000;
@@ -3340,6 +3536,7 @@ async function purchaseBundle(bundleType, srcBtn){
       await checkGrade();
       if(resume.mileage) document.getElementById('premMileage').value=resume.mileage;
       if(resume.price) document.getElementById('premPrice').value=resume.price;
+      packShown=''; renderPack();
     }
   });
 })();
@@ -3365,7 +3562,15 @@ async function purchaseBundle(bundleType, srcBtn){
   markLookupStart('car_link');
   show('loading');
   if(!await fillSearch(make,model,year)){ show('search'); return; }
+  // report=1 (homepage "See my free report"): open the free report too. Wait for sign-in to
+  // settle first, so this only ever opens a guest's free report and never spends a credit.
+  const wantReport=q.get('report')==='1';
+  const authKnown=wantReport && await new Promise(done=>{
+    const unsub=auth.onAuthStateChanged(()=>{ done(true); setTimeout(()=>unsub()); });
+    setTimeout(()=>done(false),3000);
+  });
   await checkGrade();
+  if(authKnown && currentResult?.grade && guestFreeAvailable()) goToGuestReport('home_hero');
 })();
 function toast(msg){
   const t=document.getElementById('toast');
