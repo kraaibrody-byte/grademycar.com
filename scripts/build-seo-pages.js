@@ -4,10 +4,11 @@
 //   node scripts/build-seo-pages.js
 //
 // Re-run after changing grades in Firebase, then commit the regenerated files.
-// Writes reliability/<slug>/index.html, reliability/index.html, sitemap.xml.
+// Writes reliability/<slug>/index.html, reliability/<slug>/<year>/index.html (YEAR_PAGES),
+// reliability/index.html, sitemap.xml.
 
 const fs = require('fs');
-const { parseIssues, headlineIssue } = require('../issue-themes');
+const { parseIssues, headlineIssue, ISSUE_THEMES } = require('../issue-themes');
 const path = require('path');
 
 const SITE = 'https://www.grademycar.com';
@@ -142,6 +143,29 @@ const SEGMENTS = [
     ['tesla', 'model s', 'Tesla', 'Model S'], ['tesla', 'model x', 'Tesla', 'Model X'],
   ]},
 ];
+
+// One page per model year ("2017 GMC Acadia reliability"), for people shopping a specific car.
+// Phase 1 (2026-12-01): the most-shopped models, years with full data in this range only.
+// Phase 2: widen MODELS (or set it to null for every model) once Search Console shows these
+// pages getting impressions. Recent "limited data" years never get a page; their grade moves.
+// Phase 2 (2026-12-06): every model (models: null). PHASE1 is kept for reference.
+const PHASE1 = new Set([
+    'toyota/camry', 'toyota/corolla', 'toyota/rav4', 'toyota/highlander', 'toyota/tacoma', 'toyota/4runner',
+    'toyota/sienna', 'toyota/tundra', 'toyota/prius',
+    'honda/civic', 'honda/accord', 'honda/cr-v', 'honda/pilot', 'honda/odyssey',
+    'ford/f-150', 'ford/escape', 'ford/explorer', 'ford/fusion', 'ford/focus', 'ford/edge',
+    'chevrolet/silverado', 'chevrolet/equinox', 'chevrolet/malibu', 'chevrolet/traverse', 'chevrolet/tahoe', 'chevrolet/cruze',
+    'gmc/sierra', 'gmc/acadia', 'gmc/terrain', 'dodge/ram', 'dodge/grand caravan',
+    'nissan/altima', 'nissan/rogue', 'nissan/sentra', 'nissan/pathfinder',
+    'hyundai/elantra', 'hyundai/sonata', 'hyundai/tucson', 'hyundai/santa fe',
+    'kia/optima', 'kia/sorento', 'kia/sportage', 'kia/soul', 'kia/forte',
+    'jeep/wrangler', 'jeep/grand cherokee', 'jeep/cherokee',
+    'subaru/outback', 'subaru/forester', 'mazda/cx-5', 'volkswagen/jetta',
+]);
+const YEAR_PAGES = { from: 2008, to: 2022, models: null };
+const hasYearPage = (car, x) => !!x && !x.l && x.y >= YEAR_PAGES.from && x.y <= YEAR_PAGES.to
+  && (!YEAR_PAGES.models || YEAR_PAGES.models.has(`${car.make}/${car.model}`));
+const yearUrl = (car, y) => `/reliability/${car.slug}/${y}/`;
 
 const SCORE = { 'A+': 97, 'A': 93, 'A-': 88, 'B+': 83, 'B': 78, 'B-': 73, 'C+': 68, 'C': 63, 'C-': 58, 'D+': 53, 'D': 48, 'D-': 43, 'F': 30 };
 const score = g => SCORE[g] ?? 60;
@@ -278,7 +302,11 @@ function carPage(car, cars) {
   // Per-year grades (NHTSA-graded models only)
   const yearList = Object.entries(car.years || {}).map(([y, g]) => ({ y: +y, ...g })).sort((a, b) => a.y - b.y);
   const solid = yearList.filter(x => !x.l);
-  const best = solid.filter(x => score(x.o) >= 88).map(x => x.y);
+  // "Best years" names at most 3 (highest grade first, then the newest, since shoppers
+  // mostly buy newer); listing every A-range year made Google's snippet a wall of years
+  const bestAll = solid.filter(x => score(x.o) >= 88);
+  const best = [...bestAll].sort((a, b) => score(b.o) - score(a.o) || b.y - a.y).slice(0, 3).map(x => x.y).sort((a, b) => a - b);
+  const bestMore = bestAll.length - best.length;
   const avoid = solid.filter(x => score(x.o) < 58).sort((a, b) => score(a.o) - score(b.o));
   const topIssue = x => headlineIssue(parseIssues(x.i));
   // "2012-2018 (transmission slipping / rough shifting), 2020 (stalling / loss of power)":
@@ -318,7 +346,7 @@ function carPage(car, cars) {
   if (yearList.length) {
     faqs.splice(1, 0,
       [`What are the best years for the ${name}?`, best.length
-        ? `Based on NHTSA owner complaints, the most reliable ${name} model years are ${yearsList(best)}.`
+        ? `Based on NHTSA owner complaints, the most reliable ${name} model years are ${yearsList(best)}${bestMore > 0 ? ` (${bestMore} other year${bestMore > 1 ? 's' : ''} also grade${bestMore > 1 ? '' : 's'} A- or better)` : ''}.${avoid.length ? ` Years to avoid: ${yearsList(avoid.map(x => x.y).sort())}.` : ''}`
         : `No ${name} model year stands out as exceptionally reliable in NHTSA owner complaints. The best-graded years are ${yearsList([...solid].sort((a, b) => score(b.o) - score(a.o)).slice(0, 3).map(x => x.y).sort())}.`],
       [`What ${name} years should I avoid?`, avoid.length
         ? `Based on NHTSA owner complaints, the ${name} years to be most careful with are ${yearsList(avoid.map(x => x.y).sort())}. ${avoid.slice(0, 2).map(x => { const t = topIssue(x); return `The ${x.y} grades ${article(x.o)} ${x.o} overall (${ENG} ${x.e}, ${TRN} ${x.t})${t ? `, and its ${t.heading === 'Most complaints' ? 'most common complaint' : 'top engine/transmission problem'} is ${t.label.toLowerCase()}${t.recall ? ', which a recall covers' : ''}` : ''}.`; }).join(' ')}`
@@ -337,7 +365,7 @@ function carPage(car, cars) {
 
   const yearBlock = yearList.length ? `<section class="card years"><h2>${esc(name)} reliability by year</h2>
     <p>Overall grade for each model year, from owner complaints filed with NHTSA. Tap a year to see its full grade.</p>
-    <div class="ygrid">${yearList.map(x => `<a class="yr ${tone(x.o)}${x.l ? ' lim' : ''}"${topIssue(x) ? ` title="${esc(topIssue(x).heading)}: ${esc(topIssue(x).label)}"` : ''} href="/phone.html?year=${x.y}&make=${encodeURIComponent(car.make)}&model=${encodeURIComponent(car.model)}&src=seo_year"><span>${x.y}</span><b>${esc(x.o)}</b></a>`).join('')}</div>
+    <div class="ygrid">${yearList.map(x => `<a class="yr ${tone(x.o)}${x.l ? ' lim' : ''}"${topIssue(x) ? ` title="${esc(topIssue(x).heading)}: ${esc(topIssue(x).label)}"` : ''} href="${hasYearPage(car, x) ? yearUrl(car, x.y) : `/phone.html?year=${x.y}&make=${encodeURIComponent(car.make)}&model=${encodeURIComponent(car.model)}&src=seo_year`}"><span>${x.y}</span><b>${esc(x.o)}</b></a>`).join('')}</div>
     ${best.length ? `<p class="yl"><b class="good-t">Best years:</b> ${yearsList(best)}</p>` : ''}
     ${avoid.length ? `<p class="yl"><b class="bad-t">Years to avoid:</b> ${esc(avoidSummary(avoid))}</p>` : ''}
     ${yearList.some(x => x.l) ? '<p class="note">Faded years are recent, so fewer complaints have come in. Their grades may change.</p>' : ''}
@@ -365,7 +393,10 @@ function carPage(car, cars) {
   const title = yearList.length
     ? `${name} Reliability by Year: Best & Worst Years | GradeMyCar`
     : `${name} Reliability: ${ovr} Grade, Engine ${eng}, Transmission ${trn} | GradeMyCar`;
-  const description = `Is the ${name} reliable? It gets ${article(ovr)} ${ovr} overall: ${eng} ${ENG}, ${trn} ${TRN}${avoid.length ? `. Years to avoid: ${yearsList(avoid.map(x => x.y).sort())}` : ''}${life?.avgLifespan ? `, about ${miles(life.avgLifespan)}-mile lifespan` : ''}. Compare it to other ${seg.plural} and grade any model year free.`;
+  // Lead with what "by year" searchers want: which years to buy and which to avoid
+  const description = yearList.length && (best.length || avoid.length)
+    ? `${best.length ? `Best ${name} years: ${yearsList(best)}. ` : ''}${avoid.length ? `Years to avoid: ${yearsList(avoid.map(x => x.y).sort())}. ` : ''}Overall ${ovr} (${ENG} ${eng}, ${TRN} ${trn}) from NHTSA owner complaints. Grade any model year free.`
+    : `Is the ${name} reliable? It gets ${article(ovr)} ${ovr} overall: ${eng} ${ENG}, ${trn} ${TRN}${life?.avgLifespan ? `, about ${miles(life.avgLifespan)}-mile lifespan` : ''}. Compare it to other ${seg.plural} and grade any model year free.`;
   const jsonld = [
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Reliability Grades', item: `${SITE}/reliability/` },
@@ -411,6 +442,144 @@ function carPage(car, cars) {
 ` + FOOT;
 }
 
+// ── YEAR PAGES ───────────────────────────────────────────────────────────────
+// "When problems show up" range for this year's main engine/transmission problem, from
+// x.mi[key] = [low, median, high, count] (thousands of miles), as in the app's free preview
+function riskFor(x) {
+  const mi = x.x?.mi;
+  if (!mi) return null;
+  const issues = parseIssues(x.i);
+  let top = headlineIssue(issues);
+  if (top && !mi[top.key]) top = issues.find(i => mi[i.key] && ISSUE_THEMES[i.key].drivetrain) || null;
+  if (!top || !mi[top.key]) return null;
+  const [lo, mid, hi] = mi[top.key];
+  return { ...top, lo, mid, hi };
+}
+
+const STORE = 'https://chromewebstore.google.com/detail/foolhnigdopgfnmglidodoiopkhconcn?utm_source=seo_year_page';
+
+function yearPage(car, x, cars) {
+  const { y } = x;
+  const name = `${y} ${car.name}`;
+  const ev = !!car.rating.ev;
+  const ENG = ev ? 'motor and battery' : 'engine', TRN = ev ? 'drivetrain' : 'transmission';
+  const all = Object.entries(car.years || {}).map(([yy, g]) => ({ y: +yy, ...g })).sort((a, b) => a.y - b.y);
+  const solid = all.filter(z => !z.l);
+  const v = verdict(x.o);
+  const top = headlineIssue(parseIssues(x.i));
+  const risk = riskFor(x);
+
+  // Where this year sits among the model's other years
+  const better = solid.filter(z => score(z.o) > score(x.o)).length;
+  const place = better === 0 ? `one of the best-graded ${car.name} years`
+    : better >= solid.length - 2 ? `one of the worst-graded ${car.name} years`
+    : `ranked ${ordinal(better + 1)} of the ${solid.length} ${car.name} years we grade (1st is the most reliable)`;
+
+  // Neighbors and the best nearby alternative (within 3 years, clearly better)
+  const prev = car.years?.[y - 1] ? { y: y - 1, ...car.years[y - 1] } : null;
+  const next = car.years?.[y + 1] ? { y: y + 1, ...car.years[y + 1] } : null;
+  const alt = solid.filter(z => z.y !== y && Math.abs(z.y - y) <= 3 && score(z.o) - score(x.o) >= 10)
+    .sort((a, b) => score(b.o) - score(a.o) || Math.abs(a.y - y) - Math.abs(b.y - y))[0];
+
+  const summary = `The ${name} earns ${article(x.o)} ${x.o} overall reliability grade from GradeMyCar, with ${article(x.e)} ${x.e} for its ${ENG} and ${article(x.t)} ${x.t} for its ${TRN}. That makes it ${place}.${x.n ? ` The grade is based on ${miles(x.n)} owner complaints filed with NHTSA about the ${name}, compared with other ${y} vehicles and adjusted for how many were sold.` : ''}`;
+  const altLine = alt ? `If you're flexible on year, the ${alt.y} ${car.name} grades ${article(alt.o)} ${alt.o} (${ENG} ${alt.e}, ${TRN} ${alt.t}).` : '';
+  const problemLine = top ? `Its ${top.heading === 'Most complaints' ? 'most common complaint' : 'top engine/transmission problem'} is ${top.label.toLowerCase()}${top.recall ? ', which a recall covers' : ''}${risk ? `, usually reported between ${risk.lo}k and ${risk.hi}k miles` : ''}.` : '';
+
+  const vsAnswer = z => {
+    const d = score(z.o) - score(x.o);
+    const which = d >= 5 ? `the ${z.y} grades better` : d <= -5 ? `the ${y} grades better` : 'they grade about the same';
+    return `Based on NHTSA owner complaints, ${which}: the ${y} gets ${article(x.o)} ${x.o} (${ENG} ${x.e}, ${TRN} ${x.t}) and the ${z.y} gets ${article(z.o)} ${z.o} (${ENG} ${z.e}, ${TRN} ${z.t}).${z.l ? ` The ${z.y} is a recent year with fewer complaints so far, so its grade may change.` : ''}`;
+  };
+  const faqs = [
+    [`Is the ${name} reliable?`, `${v}. ${summary}`],
+    ...(top ? [[`What problems does the ${name} have?`, `${problemLine.replace(/^Its/, `The ${name}'s`)} The full report covers every problem area for this year and what to check before you buy.`]] : []),
+    ...(prev ? [[`Which is more reliable, the ${prev.y} or ${y} ${car.name}?`, vsAnswer(prev)]] : []),
+    ...(next ? [[`Which is more reliable, the ${y} or ${next.y} ${car.name}?`, vsAnswer(next)]] : []),
+  ];
+
+  const canonical = `${SITE}${yearUrl(car, y)}`;
+  const title = `${name} Reliability: ${x.o} Grade, ${ev ? 'Motor' : 'Engine'} ${x.e}, ${ev ? 'Drivetrain' : 'Transmission'} ${x.t} | GradeMyCar`;
+  const description = `Is the ${name} reliable? It gets ${article(x.o)} ${x.o} overall (${ENG} ${x.e}, ${TRN} ${x.t}) from ${x.n ? miles(x.n) + ' ' : ''}NHTSA owner complaints.${top ? ` Top problem: ${top.label.toLowerCase()}.` : ''}${alt ? ` The ${alt.y} grades ${alt.o}.` : ''} Check any ${car.modelName} free.`;
+  const jsonld = [
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Reliability Grades', item: `${SITE}/reliability/` },
+      { '@type': 'ListItem', position: 2, name: `${car.name} Reliability`, item: `${SITE}/reliability/${car.slug}/` },
+      { '@type': 'ListItem', position: 3, name: `${name} Reliability`, item: canonical },
+    ]},
+    { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+  ];
+  const app = `/phone.html?year=${y}&make=${encodeURIComponent(car.make)}&model=${encodeURIComponent(car.model)}`;
+  const row = z => `<tr${z.y === y ? ' class="me"' : ''}><td>${z.y === y || !hasYearPage(car, z) ? esc(z.y) : `<a href="${yearUrl(car, z.y)}">${z.y}</a>`}${z.l ? ' <span class="note">(early data)</span>' : ''}</td>
+      <td><span class="g ${tone(z.e)}">${esc(z.e)}</span></td><td><span class="g ${tone(z.t)}">${esc(z.t)}</span></td><td><span class="g ${tone(z.o)}">${esc(z.o)}</span></td></tr>`;
+  const near = all.filter(z => Math.abs(z.y - y) <= 2);
+
+  // Same-year rivals from the car's first segment, linked to their own year pages
+  const seg = car.segments[0];
+  const rivals = seg ? seg.cars.map(([mk, md]) => cars.get(`${mk}/${md}`))
+    .filter(p => p && p !== car && p.years?.[y] && hasYearPage(p, { y, ...p.years[y] }))
+    .map(p => ({ p, g: p.years[y] }))
+    .sort((a, b) => score(b.g.o) - score(a.g.o)).slice(0, 8) : [];
+  const rivalCard = rivals.length ? `<section class="card"><h2>Other ${y} ${esc(seg.plural)}</h2>
+    <table class="cmp"><thead><tr><th>Model</th><th>${ev ? 'Motor' : 'Engine'}</th><th>${ev ? 'Drive.' : 'Trans.'}</th><th>Overall</th></tr></thead><tbody>
+    <tr class="me"><td>${esc(name)}</td><td><span class="g ${tone(x.e)}">${esc(x.e)}</span></td><td><span class="g ${tone(x.t)}">${esc(x.t)}</span></td><td><span class="g ${tone(x.o)}">${esc(x.o)}</span></td></tr>
+    ${rivals.map(({ p, g }) => `<tr><td><a href="${yearUrl(p, y)}">${y} ${esc(p.name)}</a></td><td><span class="g ${tone(g.e)}">${esc(g.e)}</span></td><td><span class="g ${tone(g.t)}">${esc(g.t)}</span></td><td><span class="g ${tone(g.o)}">${esc(g.o)}</span></td></tr>`).join('\n    ')}
+    </tbody></table>
+    <p class="more"><a href="/reliability/#${seg.id}">Most reliable ${esc(seg.plural)} →</a></p>
+  </section>` : '';
+  const pos = risk ? Math.round(risk.lo / (risk.hi * 1.4) * 100) : 0, wid = risk ? Math.round((risk.hi - risk.lo) / (risk.hi * 1.4) * 100) : 0;
+
+  return head({ title, description, canonical, jsonld }) + `<main class="wrap">
+  <nav class="crumbs"><a href="/reliability/">Reliability grades</a> › <a href="/reliability/${car.slug}/">${esc(car.name)}</a> › ${y}</nav>
+  <h1>${esc(name)} Reliability</h1>
+  <div class="row top-row">
+  <section class="hero">
+    <div class="big ${tone(x.o)}"><b>${esc(x.o)}</b><span>Overall</span></div>
+    <div class="side">
+      <p class="verdict ${tone(x.o)}">${esc(v)}</p>
+      <div class="pair">
+        <div><span>${ev ? 'Motor &amp; Battery' : 'Engine'}</span><b class="g ${tone(x.e)}">${esc(x.e)}</b></div>
+        <div><span>${ev ? 'Drivetrain' : 'Transmission'}</span><b class="g ${tone(x.t)}">${esc(x.t)}</b></div>
+      </div>
+    </div>
+  </section>
+  <section class="card cta">
+    <h2>Looking at a ${esc(name)}?</h2>
+    <p>Enter its mileage to see where it falls against the miles owners report problems, what to ask the seller, a deal score and estimated miles remaining. Your first full report is free.</p>
+    <a class="btn" href="${app}&src=seo_ypage">Check this ${esc(car.modelName)}</a>
+    <p class="note">On a computer? The free <a href="${STORE}" rel="noopener">Chrome extension</a> adds the grade to listings on CarGurus, AutoTrader, Cars.com, CarMax and Edmunds.</p>
+  </section>
+  </div>
+  <p class="lede">${esc(summary)} ${esc(altLine)}</p>
+  <div class="row">
+  ${top ? `<section class="card"><h2>${esc(top.heading)}</h2>
+    <p><b>${esc(top.label)}</b>${top.count ? ` · ${miles(top.count)} complaints` : ''}${top.recall ? ' · a recall covers it' : ''}</p>
+    ${risk ? `<p>Owners of the ${esc(name)} usually report it between <b>${risk.lo}k and ${risk.hi}k miles</b>.</p>
+    <div class="risk"><div style="left:${pos}%;width:${wid}%"></div></div>
+    <p class="note">Where does the car you're looking at fall? <a href="${app}&src=seo_ypage_risk">Enter its mileage</a>.</p>` : ''}
+  </section>` : ''}
+  <section class="card"><h2>${esc(name)} vs. nearby years</h2>
+    <table class="cmp"><thead><tr><th>Year</th><th>${ev ? 'Motor' : 'Engine'}</th><th>${ev ? 'Drive.' : 'Trans.'}</th><th>Overall</th></tr></thead><tbody>
+    ${near.map(row).join('\n')}
+    </tbody></table>
+    <p class="more"><a href="/reliability/${car.slug}/">Every ${esc(car.name)} year →</a></p>
+  </section>
+  </div>
+  <div class="row">
+  <section class="card faq"><h2>${esc(name)} FAQ</h2>
+    ${faqs.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('\n')}
+  </section>
+  ${rivalCard}
+  </div>
+  <div class="row">
+  <section class="card"><h2>How the grade works</h2>
+    <p>Each model year is compared only with other cars from the same year, using owner complaints filed with NHTSA adjusted for how many were sold (sales are estimates). Overall = 40% ${esc(ENG)}, 40% ${esc(TRN)}, 20% everything else. An A is the top 15% of its year; an F is the bottom 6%.</p>
+    <p class="note">Grades describe the model year, not a specific car. Always get a pre-purchase inspection and check open recalls by VIN.</p>
+  </section>
+  </div>
+</main>
+` + FOOT;
+}
+
 function hubPage(cars) {
   const canonical = `${SITE}/reliability/`;
   const title = 'Most Reliable Cars, SUVs & Trucks: Reliability Grades by Model | GradeMyCar';
@@ -439,7 +608,9 @@ function hubPage(cars) {
 
 function sitemap(cars) {
   const today = new Date().toISOString().slice(0, 10);
-  const urls = [`${SITE}/`, `${SITE}/phone.html`, `${SITE}/dealers.html`, `${SITE}/shops.html`, `${SITE}/reliability/`, ...[...cars.values()].map(c => `${SITE}/reliability/${c.slug}/`)];
+  const yearUrls = [...cars.values()].flatMap(c => Object.entries(c.years || {})
+    .map(([y, g]) => ({ y: +y, ...g })).filter(x => hasYearPage(c, x)).map(x => `${SITE}${yearUrl(c, x.y)}`));
+  const urls = [`${SITE}/`, `${SITE}/phone.html`, `${SITE}/dealers.html`, `${SITE}/shops.html`, `${SITE}/reliability/`, ...[...cars.values()].map(c => `${SITE}/reliability/${c.slug}/`), ...yearUrls];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}
@@ -457,12 +628,20 @@ ${urls.map(u => `  <url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join(
   }
   fs.mkdirSync(OUT, { recursive: true });
 
+  let yearCount = 0;
   for (const car of cars.values()) {
     const dir = path.join(OUT, car.slug);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'index.html'), carPage(car, cars));
+    for (const [y, g] of Object.entries(car.years || {})) {
+      const x = { y: +y, ...g };
+      if (!hasYearPage(car, x)) continue;
+      fs.mkdirSync(path.join(dir, y), { recursive: true });
+      fs.writeFileSync(path.join(dir, y, 'index.html'), yearPage(car, x, cars));
+      yearCount++;
+    }
   }
   fs.writeFileSync(path.join(OUT, 'index.html'), hubPage(cars));
   fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), sitemap(cars));
-  console.log(`Built ${cars.size} model pages + hub + sitemap`);
+  console.log(`Built ${cars.size} model pages + ${yearCount} year pages + hub + sitemap`);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -94,7 +94,7 @@
         try {
             var r = localStorage.getItem('gmc_return') || '';
             if (r.indexOf('phone:') === 0 && Date.now() - Number(r.slice(6)) < 3600000) {
-                document.getElementById('return-btn').href = '/phone.html';
+                document.getElementById('return-btn').href = '/phone.html?resume=1';
                 document.getElementById('return-btn').textContent = 'Back to the App';
                 document.getElementById('home-link').style.display = 'none';
             }

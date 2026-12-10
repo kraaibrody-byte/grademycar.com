@@ -286,7 +286,7 @@ td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: m
           <details><summary>How does texting work?</summary><p>On your phone, "Text it" opens your messages app with the customer's number and the link filled in, and it sends from your own number. On a computer, copy the link and send it however you like. We don't charge for texts.</p></details>
           <details><summary>Will my customer see a letter grade?</summary><p>Only on pre-purchase inspections, where someone is deciding whether to buy. For repairs and service, the customer already owns the car, so the report leaves out the A–F grade and focuses on recalls, what owners of that model report, and what to watch for.</p></details>
           <details><summary>Does my customer need anything?</summary><p>No. The link opens a normal web page on any phone. No app, no account, no email.</p></details>
-          <details><summary>How does the free trial work?</summary><p>You get 14 days free. You add a card at sign-up and aren't charged until the trial ends. Cancel anytime from Shop &amp; billing, and you won't be charged.</p></details>
+          <details><summary>How does the free trial work?</summary><p>You get 14 days free, and no card is needed to start. Before the trial ends, Stripe emails you to add a card. If you don't, the plan simply stops and you're never charged.</p></details>
         </div>
       </div>
     </section>
@@ -297,7 +297,7 @@ td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: m
       <div class="lp-section-head" id="startHead">
         <div class="lp-kicker" id="startKicker">Pricing</div>
         <h2 id="planTitle">One plan. Unlimited reports.</h2>
-        <p id="startSub">14 days free. Cancel anytime.</p>
+        <p id="startSub">14 days free. No card needed.</p>
       </div>
       <div class="notice hide" id="planNotice" style="max-width:920px;margin:0 auto 18px"></div>
       <div class="biz-start" style="--plans:1">
@@ -319,7 +319,7 @@ td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: m
         </div>
         <div class="biz-auth" id="authCard">
           <h3 id="authTitle">Create your account</h3>
-          <div class="sub" id="authSub" style="margin-top:4px;font-size:14px">Then set up your shop. You won't be charged for 14 days.</div>
+          <div class="sub" id="authSub" style="margin-top:4px;font-size:14px">Then set up your shop. No card needed for 14 days.</div>
           <button class="lp-btn lp-btn-ghost-dark gbtn" id="googleBtn"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
           <div class="or">or with email</div>
           <form id="authForm" novalidate>
@@ -329,7 +329,7 @@ td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: m
             <div class="links"><button type="button" id="authToggle">Have an account? Sign in</button><button type="button" id="authReset" class="hide">Forgot password?</button></div>
             <div class="amsg" id="authMsg"></div>
           </form>
-          <div class="trust"><span>14 days free, then $49/month</span><span>Cancel anytime in two clicks</span><span>Secure checkout by Stripe</span></div>
+          <div class="trust"><span>14 days free, no card needed</span><span>Then $49/month</span><span>Cancel anytime in two clicks</span><span>Secure checkout by Stripe</span></div>
         </div>
       </div>
       <p class="sub" style="margin:22px auto 0;font-size:12.5px;max-width:760px;text-align:center">Reports show what owners of a model year commonly report to NHTSA. They are not a diagnosis of a specific car. Shops can't pay to change grades.</p>
@@ -456,7 +456,7 @@ td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: m
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.13.0/firebase-analytics-compat.min.js"></script>
 <script src="/issue-themes.js"></script>
 <script src="/report-core.js"></script>
-<script src="/vin-scan.js"></script>
+<script src="/vin-scan.js?v=2"></script>
 <script>
 // ── FIREBASE ─────────────────────────────────────────────────────────────────
 const firebaseConfig = {
@@ -524,7 +524,7 @@ function authMsg(type, text) { const el = $('#authMsg'); el.className = 'amsg' +
 function setAuthMode(m) {
   authMode = m;
   $('#authTitle').textContent = m === 'signup' ? 'Create your account' : 'Sign in';
-  $('#authSub').textContent = m === 'signup' ? 'Then set up your shop. You won\'t be charged for 14 days.' : 'Welcome back.';
+  $('#authSub').textContent = m === 'signup' ? 'Then set up your shop. No card needed for 14 days.' : 'Welcome back.';
   $('#authSubmit').textContent = m === 'signup' ? 'Create account' : 'Sign in';
   $('#authToggle').textContent = m === 'signup' ? 'Have an account? Sign in' : 'New here? Create an account';
   $('#authPass').autocomplete = m === 'signup' ? 'new-password' : 'current-password';
@@ -585,7 +585,8 @@ function ensureUserRecord(u) {
   }).catch(e => console.warn('[GMC] user record check failed', e));
 }
 
-auth.onAuthStateChanged(u => {
+auth.onAuthStateChanged(raw => {
+  const u = raw && raw.isAnonymous ? null : raw; // phone.html guest checkout account: signed out here
   if (shopRef) shopRef.off();
   if (listRef) listRef.off();
   user = u; shop = null; reports = []; shopRef = listRef = null;
@@ -615,7 +616,7 @@ function route() {
   $('#bizRow').classList.toggle('hide', !user);
   $('#startHead').classList.toggle('biz-signedin-head', !!user);
   $('#startKicker').textContent = user ? 'Almost there' : 'Pricing';
-  $('#startSub').textContent = user ? 'Add your shop\'s name and phone. They show on every report. 14 days free, cancel anytime.' : '14 days free. Cancel anytime.';
+  $('#startSub').textContent = user ? 'Add your shop\'s name and phone. They show on every report. 14 days free, no card needed.' : '14 days free. No card needed.';
   const note = $('#planNotice');
   note.classList.add('hide');
   if (user) {
@@ -667,8 +668,12 @@ let appStarted = false;
 function enterApp() {
   $('#footBiz').textContent = shop.business || '';
   $('#footEmail').textContent = user.email || '';
-  $('#pastDue').classList.toggle('hide', shop.status !== 'past_due');
-  $('#pastDue').textContent = 'Your last payment didn\'t go through. Update your card in Shop & billing to keep sending reports.';
+  // hasPaymentMethod === false: a no-card trial (set by the webhook). Older records don't have it.
+  const needsCard = shop.status === 'trialing' && shop.hasPaymentMethod === false && shop.trialEnd && shop.trialEnd - Date.now() < 5 * 86400000;
+  $('#pastDue').classList.toggle('hide', shop.status !== 'past_due' && !needsCard);
+  $('#pastDue').textContent = shop.status === 'past_due'
+    ? 'Your last payment didn\'t go through. Update your card in Shop & billing to keep sending reports.'
+    : `Your free trial ends ${fmtDate(shop.trialEnd)}. To keep sending reports after that, add a card in Shop & billing (skip this if you already have).`;
   if (params.get('welcome') === '1') {
     $('#welcome').classList.remove('hide');
     $('#welcome').textContent = shop.status === 'trialing'
@@ -952,6 +957,7 @@ function renderBilling() {
     ['Plan', 'Shop · $49/month'],
     ['Status', esc(status)],
     s.status === 'trialing' ? ['Trial ends', fmtDate(s.trialEnd)] : null,
+    s.status === 'trialing' && s.hasPaymentMethod === false ? ['Card', 'Not added yet. Add one in Manage billing to continue after the trial'] : null,
     [s.cancelAtPeriodEnd ? 'Access ends' : 'Next charge', fmtDate(s.currentPeriodEnd)],
     ['Account', esc(user.email || '')],
   ].filter(Boolean);

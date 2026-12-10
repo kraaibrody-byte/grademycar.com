@@ -476,7 +476,7 @@ body.open .drawer { transform: none; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.13.0/firebase-functions-compat.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.13.0/firebase-analytics-compat.min.js"></script>
 <script src="/issue-themes.js"></script>
-<script src="/vin-scan.js"></script>
+<script src="/vin-scan.js?v=2"></script>
 <script>
 // ── FIREBASE ─────────────────────────────────────────────────────────────────
 const firebaseConfig = {
@@ -599,7 +599,8 @@ function ensureUserRecord(u) {
   }).catch(e => console.warn('[GMC] user record check failed', e));
 }
 
-auth.onAuthStateChanged(u => {
+auth.onAuthStateChanged(raw => {
+  const u = raw && raw.isAnonymous ? null : raw; // phone.html guest checkout account: signed out here
   if (dealerRef) dealerRef.off();
   if (listRef) listRef.off();
   user = u; dealer = null; cars = [];

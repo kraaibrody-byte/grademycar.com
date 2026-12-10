@@ -89,6 +89,9 @@ h1{font-size:32px;line-height:1.05;margin:8px 0 9px;letter-spacing:-1.5px;color:
 .grade-source{margin-top:12px;padding-top:11px;border-top:1px solid var(--line);font-size:11px;line-height:1.45;color:var(--muted);text-align:center}
 .grade-source b{color:var(--ink)}
 .top-issue{margin-top:8px;font-size:12px;color:var(--ink);line-height:1.45}
+.engine-note{margin-top:8px;font-size:12px;line-height:1.45;padding:8px 10px;border-radius:10px;background:var(--bg);color:var(--ink)}
+.engine-note.bad{background:#FFF7ED;color:#7C2D12}
+.engine-note.good{background:#ECFDF5;color:#065F46}
 /* "Why this grade?" panel */
 .why-link{display:inline-block;margin-top:8px;border:0;background:none;color:var(--blue);font-weight:700;font-size:12px;cursor:pointer;padding:4px}
 .why{margin-top:10px;text-align:left;background:var(--bg);border-radius:13px;padding:12px 14px;font-size:12px;line-height:1.5;color:var(--ink)}
@@ -299,6 +302,7 @@ button.credits-chip{border:0;cursor:pointer}
 .sp-perks{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}
 .sp-perks li{position:relative;padding-left:22px;font-size:13px;color:var(--navy);line-height:1.4}
 .sp-perks li::before{content:'🔒';position:absolute;left:0;top:0;font-size:12px}
+.signup-prompt.guest-save{border-color:#A7F3D0;background:#F0FDF4}
 .signup-prompt .primary{height:44px;font-size:14px}
 .sp-row{display:flex;gap:8px}
 .sp-row input{flex:1;min-width:0;height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px;outline:none;color:var(--ink);background:#fff}
@@ -308,6 +312,12 @@ button.credits-chip{border:0;cursor:pointer}
 .sp-inapp{font-size:12px;color:var(--navy);background:#EEF2FF;border-radius:10px;padding:8px 10px;margin:0 0 10px;line-height:1.45}
 .signup-prompt .sp-inapp b{display:inline;font-size:12px;margin:0}
 .sp-more{font-size:12px;color:var(--blue);font-weight:650;margin-top:10px;cursor:pointer;display:inline-block}
+.signup-prompt #spBuy{margin:6px 0 2px}
+.compare-offer{position:relative;background:#F0FDF4;border:1.5px solid #A7F3D0;border-radius:19px;padding:14px 16px}
+.compare-offer b{display:block;font-size:14px;color:var(--navy);margin:0 26px 3px 0}
+.compare-offer #coSub{font-size:13px;color:#64748B;margin:2px 0 10px}
+.compare-offer .primary{height:44px;font-size:14px}
+.compare-offer .x{position:absolute;top:10px;right:10px;border:0;background:none;color:#98A0AE;font-size:16px;cursor:pointer;padding:4px}
 .sp-sent{font-size:13px;color:#166534;background:var(--greenbg);border-radius:12px;padding:10px 12px;line-height:1.45}
 /* Header account button: "Sign in" when signed out, initials when signed in */
 .acct-btn{height:34px;border:0;border-radius:17px;background:var(--blue);color:#fff;font-weight:750;font-size:13px;padding:0 14px;cursor:pointer;white-space:nowrap}
@@ -426,11 +436,21 @@ select.prem-input{-webkit-appearance:none;appearance:none}
       <div id="toast" class="toast"></div>
 
       <!-- Modals -->
+      <!-- Covers the screen while the checkout session is created (can take a few seconds when the server is cold) -->
+      <div id="checkoutOverlay" class="modal-wrap hidden" style="z-index:30">
+        <div class="modal" style="text-align:center">
+          <div class="mini-spinner"></div>
+          <h2 style="margin-top:14px">Opening secure checkout…</h2>
+          <p class="sub">This can take a few seconds. Payment is handled by Stripe.</p>
+        </div>
+      </div>
       <div id="noCreditsModal" class="modal-wrap hidden">
         <div class="modal">
-          <h2>Out of Credits</h2>
-          <p class="sub">You've used all your premium credits. Buy more to keep unlocking premium reports.</p>
-          <button class="primary" onclick="document.getElementById('noCreditsModal').classList.add('hidden');openBuy()">Buy Credits</button>
+          <h2 id="noCreditsTitle">Your free report is used</h2>
+          <p class="sub" id="noCreditsBody">Unlock this car and 4 more for $1.99. Credits never expire.</p>
+          <button class="primary" id="noCreditsBuy" onclick="purchaseBundle('starter',this)">Unlock for $1.99</button>
+          <div class="buy-note iab-pay-note hidden">Paying inside Instagram or TikTok? Card works here. For Apple Pay or Google Pay, tap ••• and choose Open in browser.</div>
+          <div class="switch" onclick="document.getElementById('noCreditsModal').classList.add('hidden');openBuy()">See other options</div>
           <div class="switch" onclick="document.getElementById('noCreditsModal').classList.add('hidden')">Not now</div>
         </div>
       </div>
@@ -651,13 +671,27 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <div class="why hidden" id="whyPanel"></div>
           </div>
 
+          <!-- Shopper comparing cars (3rd different car graded, no free report or credits left): the $1.99 pack (renderCompareOffer) -->
+          <div class="compare-offer hidden" id="compareOffer">
+            <button class="x" onclick="dismissCompareOffer()" aria-label="Dismiss">✕</button>
+            <b id="coHead">Comparing cars?</b>
+            <div id="coSub">Get full reports on 5 cars for $1.99. Credits never expire.</div>
+            <button class="primary" id="coBuy" onclick="track('select_plan_link',{source:'compare_offer',cars_seen:String(carsSeenCount())});purchaseBundle('starter',this)">Get 5 full reports · $1.99</button>
+            <span class="sp-more" onclick="openBuy()">Shopping all weekend? See unlimited passes ›</span>
+          </div>
+
           <!-- Signed-out only, once per grade. Never covers or gates the grade above. -->
           <div class="signup-prompt hidden" id="signupPrompt">
             <button class="x" onclick="dismissSignupPrompt(true)" aria-label="Dismiss">✕</button>
             <b id="spHead">Your first full report is free</b>
             <div id="spSub" style="font-size:13px;color:#64748B;margin:2px 0 6px">Free with an account. No card needed.</div>
+            <!-- Under a guest's free report only (showGuestSaveCard): the paid option leads, the free account is the smaller link -->
+            <button class="primary hidden" id="spBuy" onclick="track('select_plan_link',{source:'guest_save_card'});purchaseBundle('starter',this)">Get 5 full reports · $1.99</button>            <span class="sp-more hidden" id="spSaveLink" onclick="showGuestSaveForm()">Or save this report with a free account (+1 free report) ›</span>
             <div id="spForm">
               <ul class="sp-perks" id="spPerks"></ul>
+              <!-- First report for signed-out visitors: no form, just a jump to the mileage box (guestFreeAvailable) -->
+              <button class="primary hidden" id="spGuestBtn" onclick="goToGuestReport()">See the full report free</button>
+              <div id="spAuth">
               <!-- Inside Instagram/Facebook: email links open in another browser and Google is blocked,
                    so these visitors sign up with a password right here (signupPromptPassword) -->
               <div class="sp-inapp hidden" id="spInApp">Want one-tap Google instead? Tap <b>⋯</b> at the top of the screen and choose <b>Open in browser</b>.</div>
@@ -677,6 +711,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
               </div>
               <div class="sp-err" id="spErr"></div>
               <span class="sp-more" onclick="signupPromptMore()">Other ways to sign up</span>
+              </div>
             </div>
             <div class="sp-sent hidden" id="spSent"></div>
           </div>
@@ -691,7 +726,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
           <div class="res-card" id="premiumUnlockSection">
             <div class="prem-header">
               <strong style="font-size:14px">Unlock Premium Report</strong>
-              <span class="credit-badge">1 CREDIT</span>
+              <span class="credit-badge" id="creditBadge">1 CREDIT</span>
             </div>
             <!-- Preview of the report's "When problems show up" card (renderRiskTeaser) -->
             <div class="risk-teaser hidden" id="riskTeaser" onclick="document.getElementById('premMileage').focus()"></div>
@@ -699,7 +734,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <div class="free-note hidden" id="freeNote">Your first report is free. Create an account and it's on us.</div>
             <div class="prem-inputs">
               <div>
-                <div class="prem-field-label">Current Mileage</div>
+                <div class="prem-field-label">Current Mileage <span style="color:#98A0AE;font-weight:500">(optional)</span></div>
                 <input id="premMileage" type="number" inputmode="numeric" placeholder="e.g. 85000" class="prem-input">
               </div>
               <div>
@@ -710,6 +745,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <button class="primary" id="unlockBtn" style="margin-top:14px" onclick="unlockPremium()">Unlock Report</button>
             <div id="unlimitedNote" class="hidden" style="text-align:center;font-size:11px;color:var(--green);margin-top:8px;font-weight:600">✓ Unlimited plan active — no credit used</div>
             <button class="buy-link" id="unlockBuyLink" onclick="openBuy()">Need credits? Buy from $1.99 ›</button>
+            <!-- Signed-out and the free report is used: the button above is priced, this is the free way -->
+            <button class="buy-link hidden" id="unlockFreeLink" onclick="openAccount('signup','unlock')">Or sign up free for 1 more report ›</button>
           </div>
 
           <!-- Premium loading -->
@@ -884,19 +921,22 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <div class="plan-main"><div class="plan-name">5 Credits</div><div class="plan-desc">Check a few cars you're serious about.</div></div>
             <div class="plan-price"><div class="plan-amt">$1.99</div><div class="plan-per">$0.40 / report</div></div>
           </button>
-          <button class="plan best" data-bundle="value" onclick="purchaseBundle('value')">
-            <span class="plan-tag">BEST VALUE</span>
-            <div class="plan-main"><div class="plan-name">15 Credits</div><div class="plan-desc">Compare listings while you shop around.</div></div>
-            <div class="plan-price"><div class="plan-amt">$4.99</div><div class="plan-per">$0.33 / report</div></div>
-          </button>
           <button class="plan" data-bundle="weekend" onclick="purchaseBundle('weekend')">
             <div class="plan-main"><div class="plan-name">48-Hour Unlimited</div><div class="plan-desc">Unlimited reports for a weekend of car shopping.</div></div>
             <div class="plan-price"><div class="plan-amt">$14.99</div><div class="plan-per">2 days</div></div>
           </button>
-          <button class="plan" data-bundle="extended" onclick="purchaseBundle('extended')">
-            <div class="plan-main"><div class="plan-name">2-Week Unlimited</div><div class="plan-desc">Unlimited reports for a longer search.</div></div>
-            <div class="plan-price"><div class="plan-amt">$29.99</div><div class="plan-per">14 days</div></div>
-          </button>
+          <button class="buy-link" id="morePlansBtn" onclick="this.classList.add('hidden');document.getElementById('morePlans').classList.remove('hidden');track('more_plans_open')">More options ›</button>
+          <div id="morePlans" class="hidden">
+            <button class="plan" data-bundle="value" onclick="purchaseBundle('value')">
+              <div class="plan-main"><div class="plan-name">15 Credits</div><div class="plan-desc">Compare listings while you shop around.</div></div>
+              <div class="plan-price"><div class="plan-amt">$4.99</div><div class="plan-per">$0.33 / report</div></div>
+            </button>
+            <button class="plan" data-bundle="extended" onclick="purchaseBundle('extended')">
+              <div class="plan-main"><div class="plan-name">2-Week Unlimited</div><div class="plan-desc">Unlimited reports for a longer search.</div></div>
+              <div class="plan-price"><div class="plan-amt">$29.99</div><div class="plan-per">14 days</div></div>
+            </button>
+          </div>
+          <div class="buy-note iab-pay-note hidden">Paying inside Instagram or TikTok? Card works here. For Apple Pay or Google Pay, tap ••• and choose Open in browser.</div>
           <div class="buy-note">Secure checkout by Stripe. Credits never expire.<br>You'll come back here after paying.</div>
         </div>
         <nav class="nav">
@@ -963,7 +1003,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.11.26-a';
+const APP_VERSION='2026.12.09c';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1089,6 +1129,7 @@ function trackAuthError(method, err){
 }
 function openAccount(mode, source){
   if(currentUser){ if(confirm('Log out of GradeMyCar?')) auth.signOut(); return; }
+  stashGuestToken(); // a paying guest keeps their credits when the real account signs in
   authSource=source||'menu';
   authDone=false;
   const m=mode||(store.get('gmc_has_account')?'signin':'signup');
@@ -1101,6 +1142,8 @@ function openAccount(mode, source){
 function closeAccount(){
   const modal=document.getElementById('authModal');
   if(!modal.classList.contains('hidden') && !authDone) track('signup_prompt_dismissed',{source:authSource,prompt:'auth_modal',mode:authMode});
+  // Backed out without signing in: don't open checkout on some later sign-in
+  if(!authDone) pendingBundle=null;
   modal.classList.add('hidden');
 }
 function setAuthMode(mode){
@@ -1266,6 +1309,7 @@ function sendSignInLink(email, source, car){
   const u=new URL('/phone.html',location.origin);
   u.searchParams.set('auth','link');
   u.searchParams.set('su_src',source||'menu');
+  if(BUNDLE_IDS.includes(pendingBundle)) u.searchParams.set('buy',pendingBundle);
   if(car){
     u.searchParams.set('save_year',car.year); u.searchParams.set('save_make',car.make);
     u.searchParams.set('save_model',car.model); if(car.grade) u.searchParams.set('save_grade',car.grade);
@@ -1286,6 +1330,9 @@ let pendingLink=null;   // {href, source, car} while the link waits for the emai
   const source=q.get('su_src')||'email';
   const car=q.get('save_make')&&q.get('save_model')&&q.get('save_year')
     ?{year:q.get('save_year'),make:q.get('save_make'),model:q.get('save_model'),grade:q.get('save_grade')||null}:null;
+  // They tapped a plan before signing up; checkout opens once the link signs them in
+  const buy=q.get('buy');
+  if(BUNDLE_IDS.includes(buy)) pendingBundle=buy;
   // Drop the one-time code from the address bar; keep the UTMs
   const utm=new URLSearchParams([...q].filter(([k])=>k.startsWith('utm_'))).toString();
   history.replaceState(null,'',location.pathname+(utm?'?'+utm:''));
@@ -1364,6 +1411,14 @@ function finishSignIn(){
   signingUp=false;
   if(!currentUser) return;
   refreshCredits(); ensureUserRecord(currentUser); runPendingRate();
+  runPendingBundle();
+}
+// A plan tapped while signed out (purchaseBundle), opened once the account exists
+const BUNDLE_IDS=['starter','value','weekend','extended'];
+let pendingBundle=null;
+function runPendingBundle(){
+  const b=pendingBundle; pendingBundle=null;
+  if(currentUser && BUNDLE_IDS.includes(b)) purchaseBundle(b);
 }
 // Adds a car to the account's Saved list unless it's already there. Resolves true if added.
 function saveCarTo(uid, car){
@@ -1401,7 +1456,39 @@ function friendlyAuthError(err){
     default: return 'Something went wrong. Please try again.';
   }
 }
-auth.onAuthStateChanged(user=>{
+// ── GUEST CHECKOUT ──
+// Guests pay without an account: purchaseBundle signs them in anonymously, so checkout,
+// the webhook and useReportCredit all work off that uid. Everywhere else an anonymous
+// user is still a guest: currentUser stays null and guestUser holds the anonymous user.
+// When they sign up or in, claimGuestCredits moves the credits over (token saved first).
+let guestUser=null;
+function payer(){ return currentUser||guestUser; }
+function guestPaid(){ return !currentUser && !!guestUser && (hasUnlimited || (userCredits||0)>0); }
+const GUEST_TOKEN_KEY='gmc_guest_token';
+// Called before any switch to a real account; the token proves the guest uid for ~1 hour
+async function stashGuestToken(){
+  if(!guestUser) return;
+  try{ store.set(GUEST_TOKEN_KEY,JSON.stringify({token:await guestUser.getIdToken(true),t:Date.now()})); }catch(e){}
+}
+async function claimGuestCredits(){
+  let s=null;
+  try{ s=JSON.parse(store.get(GUEST_TOKEN_KEY)||'null'); }catch(e){}
+  if(!s||!s.token||!currentUser) return;
+  store.del(GUEST_TOKEN_KEY);
+  if(Date.now()-s.t>55*60000) return;
+  try{
+    const r=(await functions.httpsCallable('claimGuestCredits')({guestToken:s.token})).data||{};
+    if(r.moved||r.unlimited){
+      track('guest_credits_claimed',{credits:String(r.moved||0),unlimited:String(r.unlimited||0)});
+      toast(r.unlimited?'Your unlimited pass is now on your account':`Moved ${r.moved} credit${r.moved!==1?'s':''} to your account`);
+      refreshCredits();
+    }
+  }catch(e){ console.warn('[GMC] claimGuestCredits failed',e); }
+}
+auth.onAuthStateChanged(rawUser=>{
+  const anon=!!(rawUser&&rawUser.isAnonymous);
+  guestUser=anon?rawUser:null;
+  const user=anon?null:rawUser;
   currentUser=user;
   if(user) store.set('gmc_has_account','1');
   // GA user_id is the Firebase uid (an opaque id, never the email), so one person's
@@ -1421,7 +1508,9 @@ auth.onAuthStateChanged(user=>{
     listenToHistory(user.uid);
     listenToSaved(user.uid);
     listenToOwnerReports(user.uid);
+    claimGuestCredits();
   } else {
+    if(guestUser) refreshCredits();
     renderLocalSearches();
     document.getElementById('savedList').innerHTML='<div class="empty">Log in to save vehicles.</div>';
     updateSaveBtn();
@@ -1445,7 +1534,7 @@ function ensureUserRecord(user){
 
 // Ask the server for the real balance. Never assume access on failure.
 async function refreshCredits(){
-  if(!currentUser) return;
+  if(!payer()) return;
   try{
     const res=await functions.httpsCallable('checkReportAccess')();
     const s=res.data||{};
@@ -1460,23 +1549,48 @@ async function refreshCredits(){
 }
 
 function updateCreditsDisplay(){
+  setUnlockLabel();
   const chip=document.getElementById('creditsChip');
-  if(!currentUser){ chip.classList.add('hidden'); return; }
+  if(!currentUser && !guestPaid()){ chip.classList.add('hidden'); return; }
   if(hasUnlimited){ chip.textContent='∞ Unlimited'; chip.className='credits-chip unlimited'; }
   else if(userCredits!==null){ chip.textContent=`${userCredits} credit${userCredits!==1?'s':''}`; chip.className='credits-chip'+(userCredits<=0?' empty':''); }
   else { chip.classList.add('hidden'); }
 }
 function updateUnlimitedNote(){
   const note=document.getElementById('unlimitedNote');
-  if(currentUser && hasUnlimited){ note.classList.remove('hidden'); }
+  if(payer() && hasUnlimited){ note.classList.remove('hidden'); }
   else { note.classList.add('hidden'); }
   document.getElementById('unlockBuyLink').classList.toggle('hidden',!!(currentUser&&hasUnlimited) || !currentUser);
-  document.getElementById('freeNote').classList.toggle('hidden',!!currentUser);
+  // Signed out with the free report used: the button shows the price and this link offers
+  // the free sign-up credit instead, so the old "create an account" note is hidden.
+  // A guest who paid has credits, so they're treated like the 1 CREDIT case.
+  const guestUsed=!currentUser && !guestFreeAvailable() && !guestPaid();
+  document.getElementById('unlockFreeLink').classList.toggle('hidden',!guestUsed);
+  document.getElementById('freeNote').classList.toggle('hidden',!!currentUser||guestUsed);
+  document.getElementById('freeNote').textContent='Your first report is free. No account needed.';
+  document.getElementById('creditBadge').textContent=guestFreeAvailable()?'FREE':guestUsed?`5 FOR ${PAYWALL_PRICE}`:'1 CREDIT';
   setUnlockLabel();
   if(typeof updateBuyBalance==='function') updateBuyBalance();
 }
+// Signed in, balance known to be 0 and no unlimited plan: the next unlock costs money,
+// so the button says so (nobody ever reached the old "Out of Credits" modal)
+const PAYWALL_PRICE='$1.99';
+function outOfCredits(){ return !!currentUser && userCredits===0 && !hasUnlimited; }
+// After paying, the webhook takes a few seconds to add the credits. Until then the
+// button must not send the buyer to checkout a second time.
+let creditsPendingUntil=0;
+function creditsPending(){ return !!payer() && !hasUnlimited && !(userCredits>0) && Date.now()<creditsPendingUntil; }
 function setUnlockLabel(){
-  document.getElementById('unlockBtn').textContent=currentUser?'Unlock Report':'Sign Up Free & Unlock';
+  const b=document.getElementById('unlockBtn');
+  if(!b) return;
+  b.disabled=creditsPending();
+  b.textContent=!currentUser?(guestFreeAvailable()?'Unlock Free Report'
+      :creditsPending()?'Adding your credits…'
+      :guestPaid()?'Unlock Report'
+      :`Unlock this report · ${PAYWALL_PRICE}`)
+    :creditsPending()?'Adding your credits…'
+    :outOfCredits()?`Unlock this report · ${PAYWALL_PRICE}`
+    :'Unlock Report';
 }
 
 // ── 3. REALTIME DATABASE: history + saved ────────────────────────────────────
@@ -1773,11 +1887,129 @@ function gradeParams(){
   const r=currentResult||{};
   return {make:r.make||'',model:r.model||'',year:String(r.year||''),grade:r.grade||'none'};
 }
+// ── FIRST REPORT FREE, NO ACCOUNT ──
+// The report is built on the phone from public data; the account and credit were only
+// a gate, and 96% of visitors left at the sign-up card. So a signed-out visitor's first
+// report opens without an account (one car per browser; the same car can be reopened),
+// and we ask for the account afterwards: save it and get 1 more free report.
+// If storage is blocked the key never sticks, which only means more free reports.
+const GUEST_KEY='gmc_guest_report';
+function guestCarKey(v){ return v?`${v.year}|${v.make}|${v.model}`.toLowerCase():''; }
+function guestFreeAvailable(){
+  if(currentUser) return false;
+  const used=store.get(GUEST_KEY);
+  return !used || used===guestCarKey(currentVehicle);
+}
+function goToGuestReport(){
+  track('signup_prompt_click',Object.assign({source:'post_grade',prompt:'guest_teaser'},gradeParams()));
+  const m=document.getElementById('premMileage');
+  m.scrollIntoView({behavior:'smooth',block:'center'});
+  setTimeout(()=>m.focus({preventScroll:true}),400);
+}
+// Teaser (no form) while the free report is available, the sign-up form otherwise
+function setGuestMode(guest){
+  document.getElementById('spGuestBtn').classList.toggle('hidden',!guest);
+  document.getElementById('spAuth').classList.toggle('hidden',guest);
+  document.getElementById('spSub').textContent=guest?'Free. No account needed.':'Free with an account. No card needed.';
+}
+// The card moves under the report after a guest unlock; this puts it back on the next grade
+let spAnchor=null;
+function signupPromptAnchor(){
+  if(!spAnchor){ spAnchor=document.createComment('signupPrompt home'); document.getElementById('signupPrompt').before(spAnchor); }
+  return spAnchor;
+}
+function signupPromptHome(){
+  const el=document.getElementById('signupPrompt');
+  signupPromptAnchor().after(el);
+  el.classList.remove('guest-save');
+  document.getElementById('spBuy').classList.add('hidden');
+  document.getElementById('spSaveLink').classList.add('hidden');
+}
+// Guest save card: the free-account form stays folded behind the link under the $1.99 button
+function showGuestSaveForm(){
+  track('signup_prompt_click',Object.assign({source:'post_report',prompt:'guest_save'},gradeParams()));
+  document.getElementById('spSaveLink').classList.add('hidden');
+  document.getElementById('spForm').classList.remove('hidden');
+}
+function showGuestSaveCard(){
+  const el=document.getElementById('signupPrompt');
+  signupPromptAnchor();
+  document.getElementById('premiumResults').after(el);
+  el.classList.add('guest-save');
+  setupSignupForm();
+  setGuestMode(false);
+  // Lead with the pack: only 1 of 53 guests tapped the old small $1.99 line (Dec 2026)
+  document.getElementById('spHead').textContent='Checking more cars?';
+  document.getElementById('spSub').textContent=`Get full reports on 5 more cars for ${PAYWALL_PRICE}. Credits never expire.`;
+  document.getElementById('spPerks').innerHTML='';
+  document.getElementById('spForm').classList.add('hidden');
+  document.getElementById('spBuy').classList.remove('hidden');
+  document.getElementById('spSaveLink').classList.remove('hidden');
+  document.getElementById('compareOffer').classList.add('hidden');
+  el.classList.remove('hidden');
+  saveAfterSignup=currentResult;
+  track('paywall_view',{source:'guest_save_card',signed_in:'no'});
+  track('signup_prompt_shown',Object.assign({source:'post_report',prompt:'guest_save'},gradeParams()));
+}
+
+// ── COMPARING CARS: $1.99 pack offer ──
+// ~170 visitors loaded 3+ grades in a week (Dec 2026) but nothing offered them the pack then.
+// From the 3rd different car (kept for a day), when the next report would cost money:
+// signed out with the free report used, or signed in with 0 credits and no unlimited plan.
+const CARS_SEEN_KEY='gmc_cars_seen';
+function carsSeenList(){
+  try{
+    const d=JSON.parse(store.get(CARS_SEEN_KEY)||'null');
+    if(d && Date.now()-d.t<864e5 && Array.isArray(d.cars)) return d.cars;
+  }catch(e){}
+  return [];
+}
+function carsSeenCount(){ return carsSeenList().length; }
+function noteCarSeen(v){
+  const k=guestCarKey(v); if(!k) return;
+  const cars=carsSeenList();
+  if(!cars.includes(k)) cars.push(k);
+  store.set(CARS_SEEN_KEY,JSON.stringify({t:Date.now(),cars:cars.slice(-20)}));
+}
+let compareDismissed=false;
+function dismissCompareOffer(){
+  compareDismissed=true;
+  document.getElementById('compareOffer').classList.add('hidden');
+  track('compare_offer_dismissed',{cars_seen:String(carsSeenCount())});
+}
+function renderCompareOffer(found){
+  const el=document.getElementById('compareOffer');
+  const nextCosts=currentUser ? outOfCredits() : (!guestFreeAvailable() && !guestPaid());
+  const n=carsSeenCount();
+  const show=found && !showingExample && !compareDismissed && nextCosts && n>=3;
+  el.classList.toggle('hidden',!show);
+  if(!show) return;
+  document.getElementById('coHead').textContent=`Comparing cars? That's ${n} so far`;
+  track('paywall_view',{source:'compare_offer',cars_seen:String(n),signed_in:currentUser?'yes':'no'});
+}
+
 function onGradeShown(found){
   document.getElementById('exampleBanner').classList.toggle('hidden',!showingExample);
+  if(found && !showingExample) noteCarSeen(currentVehicle);
+  renderCompareOffer(found);
+  signupPromptHome();
   const offer=!currentUser && found && !showingExample;
   document.getElementById('signupPrompt').classList.toggle('hidden',!offer);
   if(!offer) return;
+  setupSignupForm();
+  renderSignupPerks();
+  const guest=guestFreeAvailable();
+  setGuestMode(guest);
+  // Paid as a guest: the credits live in this browser until they're saved to an account
+  if(guestPaid() && !guest){
+    document.getElementById('spHead').textContent=hasUnlimited?'Save your unlimited pass':`Save your ${userCredits} credit${userCredits!==1?'s':''}`;
+    document.getElementById('spSub').textContent='They\'re only on this phone right now. Create a free account to keep them.';
+    document.getElementById('spPerks').innerHTML='';
+  }
+  track('signup_prompt_shown',Object.assign({source:'post_grade',prompt:guest?'guest_teaser':'free_report'},gradeParams()));
+}
+function setupSignupForm(){
+  stashGuestToken();
   document.getElementById('spForm').classList.remove('hidden');
   document.getElementById('spSent').classList.add('hidden');
   document.getElementById('spErr').textContent='';
@@ -1794,8 +2026,6 @@ function onGradeShown(found){
   document.getElementById('spApple').classList.toggle('hidden',!APPLE_SIGNIN);
   const saved=store.get('gmc_link_email');
   if(saved) document.getElementById('spEmail').value=saved;
-  renderSignupPerks();
-  track('signup_prompt_shown',Object.assign({source:'post_grade',prompt:'free_report'},gradeParams()));
 }
 // What the full report adds for THIS car, from its own data, so the offer is concrete.
 // Only lines the car really has are shown (no problem count without NHTSA themes, no
@@ -1888,7 +2118,7 @@ function signupPromptMore(withPassword){
   const email=document.getElementById('spEmail').value.trim();
   if(email) document.getElementById('authEmail').value=email;
 }
-auth.onAuthStateChanged(user=>{ if(user) dismissSignupPrompt(); });
+auth.onAuthStateChanged(user=>{ if(user && !user.isAnonymous) dismissSignupPrompt(); });
 
 // ── VIN LOOKUP ───────────────────────────────────────────────────────────────
 // Decoded on the phone with NHTSA's free vPIC service. The VIN never goes to our
@@ -2054,7 +2284,7 @@ function calcDealScore({overallGrade, avgLifespan, maxLifespan, mileage, price, 
 
   // Cost per remaining mile (30 pts) — only if price provided
   const lifeForPrice = avgLifespan || effLife;
-  if(price>0 && lifeForPrice && mileage<lifeForPrice){
+  if(price>0 && mileage && lifeForPrice && mileage<lifeForPrice){
     const milesLeft = lifeForPrice - mileage;
     if(milesLeft>0){
       const cprm = price/milesLeft;
@@ -2184,7 +2414,32 @@ function yearRating(modelRating, y, year, yearsData){
   }
   return {engine:y.e, transmission:y.t, overall:y.o, ev:modelRating?.ev, source:'nhtsa',
           yearGraded:true, complaints:y.n, limited:!!y.l,
-          issues:window.GMCIssues?GMCIssues.parseIssues(y.i):[], why:y.x||null};
+          issues:window.GMCIssues?GMCIssues.parseIssues(y.i):[], why:y.x||null, engines:parseEngines(y.g)};
+}
+// Engine callout `g` (engineSplit in scripts/grade-from-nhtsa.js), set only for model
+// years where one engine draws far more than its share of the engine complaints:
+// "1.6:179:73:41,..." per engine = liters, 100 × ratio, % of engine complaints, % of cars.
+// The share of cars is estimated from each engine's share of the other complaints.
+function parseEngines(g){
+  if(!g) return null;
+  const list=String(g).split(',').map(s=>{const [l,x,es,fs]=s.split(':');return {l,ratio:Number(x)/100,es:Number(es),fs:Number(fs)};})
+    .filter(e=>/^\d+\.\d$/.test(e.l)&&e.ratio>=0&&e.fs>0);
+  return list.length>1?list:null;
+}
+// "1.6" from the decoded VIN's engine text ("1.6L 4-cyl turbo"), the same rounding as `g`
+function vinLiters(vin){ const m=String(vin?.engine||'').match(/^(\d+\.\d)L/); return m?m[1]:null; }
+function engineCalloutHtml(rating, vin, year, model){
+  const list=rating?.engines; if(!list) return '';
+  const cars=`${esc(year)} ${esc(displayModel(model))}s`;
+  const worst=list.reduce((a,b)=>b.ratio>a.ratio?b:a);
+  const mine=vin?list.find(e=>e.l===vinLiters(vin)):null;
+  if(mine){
+    if(mine.ratio>=1.5) return `<div class="engine-note bad">This car's <b>${mine.l}L</b> engine is about ${mine.fs}% of ${cars} but has <b>${mine.es}% of their engine complaints</b>. Ask for proof of engine repairs and recall work.</div>`;
+    if(mine.ratio<=0.67) return `<div class="engine-note good">Good news: this car's <b>${mine.l}L</b> engine is about ${mine.fs}% of ${cars} but has only <b>${mine.es}% of their engine complaints</b>. ${worst.es>=50?`Most come from the ${worst.l}L.`:`The ${worst.l}L has the most for its share.`}</div>`;
+    return `<div class="engine-note">This car's <b>${mine.l}L</b> engine has about its share of the engine complaints: ${mine.es}%, for about ${mine.fs}% of ${cars}.</div>`;
+  }
+  if(vin) return ''; // its engine is one we couldn't split out, so say nothing rather than guess
+  return `<div class="engine-note">Engine matters for this year: the <b>${worst.l}L</b> is about ${worst.fs}% of ${cars} but has <b>${worst.es}% of their engine complaints</b>. Look the car up by VIN to see which engine it has.</div>`;
 }
 function renderGradeSource(rating, year){
   const el=document.getElementById('gradeSource');
@@ -2202,6 +2457,7 @@ function renderGradeSource(rating, year){
     const top=window.GMCIssues?GMCIssues.headlineIssue(rating.issues):null;
     const topMi=top&&rating.why?.mi?.[top.key];
     if(top) html+=`<div class="top-issue">${esc(top.heading)}: <b>${esc(top.label)}</b> (${top.count.toLocaleString()})${top.recall?'<span class="recall-pill">Recall issued</span>':''}${topMi?`<br>Usually reported around <b>${topMi[1]}k miles</b>`:''}</div>`;
+    html+=engineCalloutHtml(rating, currentVehicle?.vin, year, currentVehicle?.model);
     html+='<button class="why-link" onclick="toggleWhy()">Why this grade? ›</button>';
   } else if(rating?.source==='nhtsa'){
     const why=Number(year)<2000?`We grade model years from 2000 on`:Number(year)>=new Date().getFullYear()-1?`The ${esc(year)} hasn't been out long enough to grade`:`Not enough ${esc(year)} data`;
@@ -2272,6 +2528,12 @@ function whyHtml(v){
     h+=`<p>Other years of the ${esc(displayModel(v.model))}:<span class="yrs">`+
        near.map(y=>`<span class="${y===Number(v.year)?'me':''}">${y} · ${esc(v.yearsData[y].o)}</span>`).join('')+`</span></p>`;
   }
+  // Every engine of the callout, so the one line under the grade can be checked
+  if(r.engines){
+    h+=`<p><b>By engine</b> (share of the ${year} ${esc(displayModel(v.model))}'s engine complaints, then of its cars):<span class="yrs">`+
+       r.engines.map(e=>`<span class="${e.l===vinLiters(v.vin)?'me':''}">${e.l}L · ${e.es}% / ${e.fs}%</span>`).join('')+`</span></p>`+
+       `<p class="fine">Engines come from the partial VIN NHTSA keeps with each complaint. Sales by engine aren't published, so each engine's share of the cars is estimated from its share of the complaints about anything other than the engine or transmission. The grade itself covers all engines.</p>`;
+  }
   h+=`<p class="fine">Grades compare each car only with cars from the same model year, by complaints per 1,000 sold, so they're relative: a C means more complaints than most ${year} cars, not that every one has problems. Sales figures are estimates, and NHTSA mostly hears from owners who had a problem.</p>`;
   const nhtsa=`https://www.nhtsa.gov/vehicle/${encodeURIComponent(v.year)}/${encodeURIComponent(displayMake(v.make).toUpperCase())}/${encodeURIComponent(displayModel(v.model).toUpperCase())}`;
   h+=`<p><a href="${nhtsa}" target="_blank" rel="noopener" onclick="track('why_grade_nhtsa',{make:'${esc(v.make)}',model:'${esc(v.model)}'})">See the complaints on nhtsa.gov ↗</a></p>`;
@@ -2308,41 +2570,71 @@ async function unlockPremium(){
   if(!currentVehicle){ toast('Search for a car first'); return; }
   const mileage=Number(document.getElementById('premMileage').value);
   const price=Number(document.getElementById('premPrice').value)||0;
-  if(!mileage||mileage<0){ toast('Enter the current mileage'); return; }
+  // Mileage is optional: most visitors are browsing a model year, not looking at one car.
+  // Without it the report skips only the parts that need it (where this car falls, miles left).
+  if(mileage<0){ toast('Mileage can\'t be negative'); return; }
   if(mileage>1000000){ toast('That mileage looks too high'); return; }
+  const hasMileage=mileage>0?'yes':'no';
 
-  // Premium requires an account; the credit is spent server-side (same as index.html)
-  if(!currentUser){ openAccount('signup','unlock'); return; }
+  // Signed-out visitors get their first report without an account (guestFreeAvailable);
+  // after that, premium requires an account and the credit is spent server-side
+  // A guest who paid (anonymous account with credits) spends them like a signed-in user,
+  // but uses the free report first
+  const guest=!currentUser && (guestFreeAvailable() || !guestPaid());
+  if(guest && creditsPending()){ toast('Adding your credits, one moment…'); return; }
+  // Free report already used: the button shows the price, so go to the $1.99 pack.
+  // purchaseBundle opens checkout straight away (anonymous guest account, no sign-up).
+  if(guest && !guestFreeAvailable()){
+    const {year,make,model}=currentVehicle;
+    track('unlock_attempt',{make,model,year:String(year),guest:true,free_used:true});
+    track('paywall_view',{source:'unlock_button',make,model,year:String(year),signed_in:'no'});
+    purchaseBundle('starter',document.getElementById('unlockBtn'));
+    return;
+  }
 
   const {year,make,model,makeData,rating}=currentVehicle;
   const unlockBtn=document.getElementById('unlockBtn');
-  unlockBtn.disabled=true; unlockBtn.textContent='Checking credits…';
-  let spend;
-  // unlock_attempt = the user tapped Unlock (before the server answers); it also fires when
-  // they are out of credits. Compare with unlock_report, which is the confirmed unlock.
-  track('unlock_attempt',{make,model,year:String(year)});
-  try{
-    const res=await functions.httpsCallable('useReportCredit')({
-      vehicleInfo:{make:displayMake(make),model:displayModel(model),year,mileage},
-      reportData:{source:'phone-premium-lookup'}
-    });
-    spend=res.data||{};
-  }catch(err){
-    console.error('[GMC] useReportCredit error:',err);
-    if(err.code==='functions/failed-precondition'){ document.getElementById('noCreditsModal').classList.remove('hidden'); track('out_of_credits'); }
-    else if(err.code==='functions/unauthenticated'){ toast('Please sign in again'); openAccount('signin','unlock'); }
-    else toast('Could not verify credits. Please try again.');
-    return;
-  }finally{
-    unlockBtn.disabled=false; setUnlockLabel();
+  if(guest){
+    store.set(GUEST_KEY,guestCarKey(currentVehicle));
+    track('unlock_attempt',{make,model,year:String(year),guest:true,has_mileage:hasMileage});
+    track('unlock_report',{make,model,year:String(year),guest:true,unlimited:false,credit_spent:false,has_price:price>0,has_mileage:hasMileage});
+  }else{
+    if(creditsPending()){ toast('Adding your credits, one moment…'); return; }
+    if(outOfCredits()){
+      if(checkoutBusy) return;
+      track('unlock_attempt',{make,model,year:String(year),out_of_credits:true});
+      track('paywall_view',{source:'unlock_button',make,model,year:String(year)});
+      purchaseBundle('starter',unlockBtn);
+      return;
+    }
+    unlockBtn.disabled=true; unlockBtn.textContent='Checking credits…';
+    let spend;
+    // unlock_attempt = the user tapped Unlock (before the server answers); it also fires when
+    // they are out of credits. Compare with unlock_report, which is the confirmed unlock.
+    track('unlock_attempt',{make,model,year:String(year),has_mileage:hasMileage});
+    try{
+      const res=await functions.httpsCallable('useReportCredit')({
+        vehicleInfo:{make:displayMake(make),model:displayModel(model),year,mileage},
+        reportData:{source:'phone-premium-lookup'}
+      });
+      spend=res.data||{};
+    }catch(err){
+      console.error('[GMC] useReportCredit error:',err);
+      if(err.code==='functions/failed-precondition'){ userCredits=0; openNoCredits(); track('out_of_credits'); }
+      else if(err.code==='functions/unauthenticated'){ toast('Please sign in again'); openAccount('signin','unlock'); }
+      else toast('Could not verify credits. Please try again.');
+      return;
+    }finally{
+      unlockBtn.disabled=false; setUnlockLabel();
+    }
+    hasUnlimited=!!spend.unlimitedActive;
+    if(typeof spend.creditsRemaining==='number') userCredits=spend.creditsRemaining;
+    // unlock_report = the server (useReportCredit) accepted the unlock: a credit was spent,
+    // or an unlimited plan covered it. It is NOT a purchase and says nothing about money.
+    track('unlock_report',{make,model,year:String(year),unlimited:hasUnlimited,credit_spent:!hasUnlimited,has_price:price>0,has_mileage:hasMileage});
+    updateCreditsDisplay();
+    toast(hasUnlimited?'Unlimited plan: no credit used':`1 credit used, ${userCredits} left`);
   }
-  hasUnlimited=!!spend.unlimitedActive;
-  if(typeof spend.creditsRemaining==='number') userCredits=spend.creditsRemaining;
-  // unlock_report = the server (useReportCredit) accepted the unlock: a credit was spent,
-  // or an unlimited plan covered it. It is NOT a purchase and says nothing about money.
-  track('unlock_report',{make,model,year:String(year),unlimited:hasUnlimited,credit_spent:!hasUnlimited,has_price:price>0});
-  updateCreditsDisplay();
-  toast(hasUnlimited?'Unlimited plan: no credit used':`1 credit used, ${userCredits} left`);
 
   document.getElementById('premiumUnlockSection').classList.add('hidden');
   document.getElementById('premiumLoading').classList.remove('hidden');
@@ -2374,6 +2666,7 @@ async function unlockPremium(){
 
     document.getElementById('premiumLoading').classList.add('hidden');
     document.getElementById('premiumResults').classList.remove('hidden');
+    if(guest) showGuestSaveCard();
 
   }catch(err){
     console.error('[GMC] unlockPremium error:',err);
@@ -2416,7 +2709,7 @@ function renderRiskTeaser(){
   const max=hi*1.4, pos=x=>Math.min(100,Math.max(0,x/max*100));
   el.innerHTML=`<b>Is this car in the danger zone?</b> ${esc(top.label)} on the ${esc(v.year)} ${esc(displayModel(v.model))} usually shows up between <b>${lo}k and ${hi}k miles</b>.
     <div class="risk-bar"><div class="win" style="left:${pos(lo)}%;width:${pos(hi)-pos(lo)}%"></div></div><div class="risk-q">Where does this car fall? <span>?</span></div>
-    Enter its mileage and unlock to see where it falls and what to ask the seller.`;
+    ${outOfCredits()?`Enter its mileage and unlock where it falls for ${PAYWALL_PRICE}, plus what to ask the seller.`:'Unlock to see what to ask the seller. Add its mileage to see where it falls.'}`;
   el.classList.remove('hidden');
   track('risk_teaser_shown',{make:v.make,model:v.model,year:String(v.year),problem:top.sub||top.key});
 }
@@ -2424,8 +2717,20 @@ function renderRiskCard(mileage){
   const el=document.getElementById('riskCard');
   const v=currentVehicle, r=v?.rating, mi=r?.why?.mi;
   const top=riskIssue(r);
-  if(!top||!mileage){ el.classList.add('hidden'); return; }
+  if(!top){ el.classList.add('hidden'); return; }
   const [lo,mid,hi,n]=mi[top.key];
+  if(!mileage){
+    // No mileage given: show the range for this model year without placing the car on it
+    const max=hi*1.4, pos=x=>Math.min(100,Math.max(0,x/max*100));
+    el.innerHTML=`<strong>When problems show up</strong>
+      <p>${esc(top.label)} complaints on the ${esc(v.year)} ${esc(displayModel(v.model))} typically come in around <b>${mid}k miles</b>, and half fall between ${lo}k and ${hi}k.</p>
+      <div class="risk-bar"><div class="win" style="left:${pos(lo)}%;width:${pos(hi)-pos(lo)}%"></div></div>
+      <p>Looking at a specific car? Check its odometer against this range and ask the seller whether this has been fixed.</p>
+      ${top.recall?`<p>A recall covered this problem. If the car had it done (it's free), the risk is much lower. Check its VIN in the NHTSA section below.</p>`:''}
+      <p class="est-note" style="margin:6px 0 0">From ${n.toLocaleString()} NHTSA complaints that give a mileage.</p>`;
+    el.classList.remove('hidden');
+    return;
+  }
   const k=Math.round(mileage/1000);
   const where=k<lo?`<b>before</b> the mileage where most of these problems are reported, so if this car is prone to it, it may not have shown yet. Ask about it and budget for it`
              :k>hi?`<b>past</b> the mileage where most of these problems are reported. Ask whether it happened and what was repaired`
@@ -2465,18 +2770,18 @@ function renderPremiumResults({mileage,price,avgLifespan,maxReported,commonIssue
     document.getElementById('statMilesRemSub').textContent=pct+'% of expected lifespan used';
   } else {
     document.getElementById('statMilesRem').textContent='—';
-    document.getElementById('statMilesRemSub').textContent='';
+    document.getElementById('statMilesRemSub').textContent=avgLifespan&&!mileage?'Add mileage to see':'';
   }
 
   // Cost per remaining mile
-  if(price>0 && avgLifespan && mileage<avgLifespan){
+  if(price>0 && mileage && avgLifespan && mileage<avgLifespan){
     const rem=avgLifespan-mileage;
     const cprm=price/rem;
     document.getElementById('statCPRM').textContent='$'+cprm.toFixed(3);
     document.getElementById('statCPRMSub').textContent='Based on $'+price.toLocaleString()+' asking price';
-  } else if(!price){
+  } else if(!price||!mileage){
     document.getElementById('statCPRM').textContent='—';
-    document.getElementById('statCPRMSub').textContent='Enter price to calculate';
+    document.getElementById('statCPRMSub').textContent=!price&&!mileage?'Add price and mileage to calculate':!price?'Enter price to calculate':'Add mileage to calculate';
   } else {
     document.getElementById('statCPRM').textContent='—';
     document.getElementById('statCPRMSub').textContent='';
@@ -2901,33 +3206,92 @@ function runPendingRate(){
 
 // ── 12. BUY CREDITS ──────────────────────────────────────────────────────────
 var buyReturnTo='home';
+// paywall_view = a price was put in front of the user (buy screen, out-of-credits
+// modal, priced Unlock button). select_plan = they tapped one.
+function showIabPayNotes(){ document.querySelectorAll('.iab-pay-note').forEach(n=>n.classList.toggle('hidden',!IN_APP)); }
+function openNoCredits(){
+  const v=currentVehicle;
+  const name=v?vehicleName({year:v.year,make:v.make,model:v.model}):'this car';
+  document.getElementById('noCreditsBody').textContent=`Unlock the ${name} and 4 more cars for ${PAYWALL_PRICE}. Credits never expire.`;
+  showIabPayNotes();
+  document.getElementById('noCreditsModal').classList.remove('hidden');
+  track('paywall_view',{source:'out_of_credits'});
+}
 function openBuy(){
   if(currentScreen!=='buy') buyReturnTo=currentScreen==='loading'?'home':currentScreen;
   updateBuyBalance();
+  showIabPayNotes();
   show('buy');
+  track('paywall_view',{source:'buy_screen',from:buyReturnTo,signed_in:currentUser?'yes':'no'});
   if(currentUser) refreshCredits();
 }
 function updateBuyBalance(){
   const el=document.getElementById('buyBalance');
-  if(!currentUser){ el.innerHTML='<span>Sign in to buy credits</span><b style="cursor:pointer" onclick="openAccount(null,\'buy\')">Sign in ›</b>'; el.classList.remove('hidden'); return; }
+  if(!currentUser){
+    el.innerHTML=guestPaid()
+      ?(hasUnlimited?'<span>On this phone</span><b>∞ Unlimited</b>':`<span>On this phone</span><b>${userCredits} credit${userCredits!==1?'s':''}</b>`)
+      :'<span>No account needed</span><b style="cursor:pointer" onclick="openAccount(null,\'buy\')">Have one? Sign in ›</b>';
+    el.classList.remove('hidden'); return;
+  }
   if(hasUnlimited){ el.innerHTML='<span>Your plan</span><b>∞ Unlimited</b>'; el.classList.remove('hidden'); return; }
   if(userCredits!==null){ el.innerHTML=`<span>Current balance</span><b>${userCredits} credit${userCredits!==1?'s':''}</b>`; el.classList.remove('hidden'); return; }
   el.classList.add('hidden');
 }
 // Same createCheckoutSession Cloud Function and bundle ids as index.html.
-async function purchaseBundle(bundleType){
+let checkoutBusy=false;
+// Back button from Stripe restores this page from the cache with checkout still "opening"
+window.addEventListener('pageshow',e=>{
+  if(!e.persisted || !checkoutBusy) return;
+  checkoutBusy=false;
+  document.getElementById('checkoutOverlay').classList.add('hidden');
+  document.querySelectorAll('.plan,#unlockBtn,#noCreditsBuy').forEach(b=>b.disabled=false);
+  document.querySelectorAll('.plan').forEach(b=>{ const id=b.dataset.bundle, per=b.querySelector('.plan-per'); if(per&&PLAN_PER[id]) per.textContent=PLAN_PER[id]; });
+  document.getElementById('noCreditsBuy').textContent=`Unlock for ${PAYWALL_PRICE}`;
+  document.querySelectorAll('#spBuy,#coBuy').forEach(b=>{ b.disabled=false; b.textContent=`Get 5 full reports · ${PAYWALL_PRICE}`; });
+  setUnlockLabel();
+});
+const PLAN_PER={starter:'$0.40 / report',value:'$0.33 / report',weekend:'2 days',extended:'14 days'};
+async function purchaseBundle(bundleType, srcBtn){
+  if(checkoutBusy) return; // one Stripe session per tap
   // Which tier people tap, even if they then have to sign in first
-  track('select_plan',{item_id:bundleType,signed_in:currentUser?'yes':'no',...planParams(bundleType)});
-  if(!currentUser){ toast('Sign in first to buy credits'); openAccount(null,'buy'); return; }
-  const btns=document.querySelectorAll('.plan');
+  track('select_plan',{item_id:bundleType,signed_in:currentUser?'yes':guestUser?'guest':'no',...planParams(bundleType)});
+  checkoutBusy=true;
+  const btns=[...document.querySelectorAll('.plan')].concat(srcBtn?[srcBtn]:[]);
   btns.forEach(b=>b.disabled=true);
-  const btn=document.querySelector(`.plan[data-bundle="${bundleType}"] .plan-per`);
+  const btn=srcBtn||document.querySelector(`.plan[data-bundle="${bundleType}"] .plan-per`);
   const orig=btn.textContent; btn.textContent='Opening checkout…';
+  document.getElementById('checkoutOverlay').classList.remove('hidden');
+  // Signed out: no sign-up before paying (5 of 6 guests closed it, Dec 2026). A hidden
+  // anonymous account holds the credits; they can save them to a real account later.
+  if(!currentUser && !guestUser){
+    try{
+      guestUser=(await auth.signInAnonymously()).user;
+      track('guest_checkout_account',{bundle:bundleType});
+    }catch(e){
+      // Anonymous sign-in unavailable: fall back to the old sign-up-then-checkout path
+      console.warn('[GMC] anonymous sign-in failed',e);
+      checkoutBusy=false;
+      document.getElementById('checkoutOverlay').classList.add('hidden');
+      btns.forEach(b=>b.disabled=false); btn.textContent=orig;
+      pendingBundle=bundleType;
+      toast('Create a free account to check out');
+      openAccount(store.get('gmc_has_account')?'signin':'signup','buy');
+      return;
+    }
+  }
+  // Back from Stripe (paid or canceled), reopen the car they were looking at
+  try{
+    const v=currentVehicle;
+    if(v) localStorage.setItem('gmc_resume',JSON.stringify({year:v.year,make:v.make,model:v.model,
+      mileage:document.getElementById('premMileage').value||'',price:document.getElementById('premPrice').value||'',t:Date.now()}));
+  }catch(e){}
   try{
     // GA's ids for this browser ride along in the Stripe session, so the webhook can
     // report the purchase as this visitor even if the buyer never comes back here
     const ids=GA?GA.gaIds(firebaseConfig.measurementId):{};
-    const res=await functions.httpsCallable('createCheckoutSession')({bundleType,sourceExtension:false,
+    // attemptId lets the server reuse one Stripe session if this call is retried
+    const attemptId=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2));
+    const res=await functions.httpsCallable('createCheckoutSession')({bundleType,sourceExtension:false,attemptId,
       gaClientId:ids.clientId||null,gaSessionId:ids.sessionId||null,internal:!!(GA&&GA.internal())});
     if(!res.data||!res.data.url) throw new Error('No checkout URL');
     // success.html reads this to send the buyer back to the phone app
@@ -2937,24 +3301,46 @@ async function purchaseBundle(bundleType){
     location.href=res.data.url;
   }catch(err){
     console.error('[GMC] checkout error:',err);
+    checkoutBusy=false;
+    document.getElementById('checkoutOverlay').classList.add('hidden');
     btns.forEach(b=>b.disabled=false); btn.textContent=orig;
     if(err.code==='functions/unauthenticated'){ toast('Please sign in again'); openAccount('signin','buy'); }
     else toast("Couldn't start checkout. Please try again.");
   }
 }
 // Back from Stripe: success.html links phone buyers to phone.html?purchased=1
+// cancel.html links them to phone.html?resume=1
 (function handleReturn(){
   const q=new URLSearchParams(location.search);
-  if(!q.has('purchased')) return;
+  const paid=q.has('purchased');
+  if(!paid && !q.has('resume')) return;
   history.replaceState(null,'',location.pathname);
-  try{ localStorage.removeItem('gmc_return'); }catch(e){}
-  const unsub=auth.onAuthStateChanged(u=>{
+  let resume=null;
+  try{
+    localStorage.removeItem('gmc_return');
+    const r=JSON.parse(localStorage.getItem('gmc_resume')||'null');
+    localStorage.removeItem('gmc_resume');
+    if(r && Date.now()-r.t<2*3600000 && r.year && r.make && r.model) resume=r;
+  }catch(e){}
+  const unsub=auth.onAuthStateChanged(async u=>{
     unsub();
     if(!u) return;
-    toast('Purchase complete, updating your credits…');
-    track('purchase_returned');
-    // Stripe webhook can take a few seconds to add the credits
-    setTimeout(refreshCredits,2500); setTimeout(refreshCredits,7000);
+    if(paid){
+      toast('Purchase complete, updating your credits…');
+      track('purchase_returned');
+      // Stripe webhook can take a few seconds to add the credits
+      creditsPendingUntil=Date.now()+20000;
+      setUnlockLabel();
+      [2500,7000,12000,20500].forEach(ms=>setTimeout(refreshCredits,ms));
+    }
+    if(resume){
+      markLookupStart('checkout_return');
+      show('loading');
+      if(!await fillSearch(resume.make,resume.model,resume.year)){ show('search'); return; }
+      await checkGrade();
+      if(resume.mileage) document.getElementById('premMileage').value=resume.mileage;
+      if(resume.price) document.getElementById('premPrice').value=resume.price;
+    }
   });
 })();
 // Rate links from the main site and /reliability pages:
