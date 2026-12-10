@@ -180,7 +180,7 @@
 
 <div class="container">
   <h1>Privacy Policy</h1>
-  <p class="effective-date">Effective Date: October 9, 2026</p>
+  <p class="effective-date">Effective Date: December 10, 2026</p>
 
   <p class="intro">
     GradeMyCar ("we," "our," or "us") operates the GradeMyCar Chrome extension,
@@ -197,16 +197,16 @@
     <li><b>Payment information</b> — Payments are processed by Stripe. We never see or store your credit card number, billing address, or any other payment details.</li>
     <li><b>Credit balance</b> — The number of report credits remaining on your account, stored in our database.</li>
     <li><b>Search history and saved vehicles (phone app and website dashboard)</b> — When you are signed in to the phone app or the website dashboard, the year, make, model, and grade of vehicles you look up are saved to your account so you can see your history. Vehicles you save with the heart button in the phone app are stored the same way. If you are not signed in to the phone app, recent searches are stored only on your device.</li>
-    <li><b>Premium report details</b> — When you unlock a premium report, we record the vehicle's year, make, model, and the mileage you entered, along with the credit used, so we can keep an accurate record of your credits.</li>
+    <li><b>Premium report details</b> — When you unlock a premium report, we record the vehicle's year, make, and model (plus the mileage, if you typed it into the website or phone app), along with the credit used, so we can keep an accurate record of your credits.</li>
     <li><b>Owner ratings (phone app)</b> — If you rate a car you own, we store your answers with your account: the car's year, make, model and engine, its mileage, your rating, whether you'd buy it again, and any problems you report with when they started and roughly what they cost. We only ever show totals across many owners, never your email or individual answers. If you use a VIN to fill in the form, it goes directly to NHTSA's decoder and is not stored.</li>
     <li><b>Usage analytics</b> — We use Google Analytics (via Firebase) to understand how the website and phone app are used, such as which pages are visited and which features are used. Google Analytics uses cookies and similar technologies and collects device and browser information. See <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">how Google uses this data</a>.</li>
   </ul>
 
   <p>We do <b>not</b> collect or store:</p>
   <ul class="not-collected">
-    <li>VINs or the listing pages you view</li>
+    <li>VINs you enter, or the listing pages you view</li>
     <li>Your browsing history or the URLs you visit</li>
-    <li>Any data from car listing websites through the extension — vehicle analysis happens entirely within your browser</li>
+    <li>The price, mileage, or VIN shown on a car listing page you view with the extension</li>
   </ul>
 
   <h2>2. How We Use Your Information</h2>
@@ -222,17 +222,24 @@
 
   <h2>3. How Vehicle Data Is Processed</h2>
   <p>
-    When you visit a supported car listing site (CarMax, AutoTrader, Cars.com, CarGurus, Edmunds),
-    the GradeMyCar extension reads the vehicle information displayed on that page — such as make,
-    model, year, mileage, and price — directly within your browser. This data is never transmitted
-    to or stored on our servers.
+    When you visit a supported car listing site (CarMax, AutoTrader, Cars.com, CarGurus, Edmunds,
+    or the Marketplace section of Facebook), the GradeMyCar extension reads the vehicle information displayed on that page — such as make,
+    model, year, mileage, price, and VIN — and does its calculations within your browser. The price, mileage, and VIN
+    stay in your browser. To grade the car, the extension downloads our grades for that make, and asks NHTSA for
+    safety ratings and recalls for that year, make, and model. If you spend a report credit while signed in, the
+    year, make, and model are saved to your account.
+  </p>
+  <p>
+    Versions of the extension before 3.2.2 also saved the rest of a paid report to your account, including the
+    listing's price and mileage and, on some sites, its VIN. To have those records deleted, email
+    <a href="mailto:support@grademycar.com">support@grademycar.com</a>.
   </p>
 
   <h2>4. Information Sharing</h2>
   <p>We do not sell, rent, or share your personal information for marketing purposes. We share data only as follows:</p>
   <ul>
     <li><b>Firebase / Google</b> — Provides our authentication, database, and analytics (Google Analytics) infrastructure.</li>
-    <li><b>NHTSA</b> — When you unlock a premium report, your device requests safety ratings and recalls for that year, make, and model directly from the U.S. National Highway Traffic Safety Administration's public website. If you enter a VIN in the phone app or the website dashboard, your device sends it directly to NHTSA's free VIN decoder to identify the vehicle. The VIN is not sent to or stored by GradeMyCar. No account information is sent to NHTSA.</li>
+    <li><b>NHTSA</b> — When the extension grades a car, or you unlock a premium report, your device requests safety ratings and recalls for that year, make, and model directly from the U.S. National Highway Traffic Safety Administration's public website. If you enter a VIN in the phone app or the website dashboard, your device sends it directly to NHTSA's free VIN decoder to identify the vehicle. The VIN is not sent to or stored by GradeMyCar. No account information is sent to NHTSA.</li>
     <li><b>Stripe</b> — Processes payments on our behalf.</li>
     <li><b>Legal compliance</b> — We may disclose information if required by law or to protect the safety of our users.</li>
   </ul>
@@ -275,7 +282,7 @@
   <h2>10. Chrome Extension Permissions</h2>
   <p>GradeMyCar requests the following browser permissions to function:</p>
   <ul>
-    <li><b>Access to car listing websites</b> (<code>activeTab</code> and host permissions) — Used to read vehicle data displayed on the page (make, model, year, mileage, price). No data from these pages is sent to our servers; all analysis runs locally in your browser.</li>
+    <li><b>Access to car listing websites</b> (<code>activeTab</code> and host permissions) — Used to read vehicle data displayed on the page (make, model, year, mileage, price). The price, mileage, and VIN on these pages are not sent to our servers. See section 3 for what is.</li>
     <li><b>Local storage</b> (<code>storage</code>) — Used to cache your credit balance and authentication state so the extension works without a network round-trip on every page load. This data stays on your device.</li>
   </ul>
   <p>We do not use these permissions to track your browsing history or collect any information unrelated to grading a vehicle listing.</p>
