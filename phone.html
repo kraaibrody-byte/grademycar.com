@@ -277,6 +277,7 @@ button.credits-chip{border:0;cursor:pointer}
 .sample-lbl{font-size:10px;color:var(--muted);font-weight:650;margin-top:4px}
 .sample-foot{font-size:11px;color:var(--muted);margin-top:10px;text-align:center}.sample-foot b{color:var(--blue)}
 .ghost{width:100%;margin-top:10px;height:44px;border:1.5px solid #ffffff55;background:transparent;color:#fff;border-radius:15px;font-weight:700;font-size:14px;cursor:pointer}
+.home-price{display:block;border:0;background:none;padding:0;margin:-4px 0 12px;font:inherit;font-size:14px;font-weight:700;color:#166534;text-align:left}
 .hero .hero-note{font-size:11px;color:#C7D2FE;margin:12px 0 0;line-height:1.45}
 /* Home: lookup above the fold */
 .home-h1{font-size:28px;line-height:1.1;margin:0 0 14px;letter-spacing:-1px}
@@ -538,6 +539,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
         </div>
         <div class="page">
           <h1 class="home-h1">Don't buy a lemon.<br><span style="color:var(--blue)">Grade it first.</span></h1>
+          <!-- Price up front for signed-out visitors; text set by updateHomePrice() -->
+          <button class="home-price" id="homePrice" onclick="homePriceTap()">Your first full report is free. Then 5 for $1.99.</button>
           <!-- One tap to a real grade. Edit these to match recent posts; the grades shown
                here are refreshed from the live data on load (loadPopular). -->
           <div class="pop-lbl">Tap a car to see its grade</div>
@@ -1046,7 +1049,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.10b';
+const APP_VERSION='2026.12.10c';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1533,11 +1536,13 @@ async function claimGuestCredits(){
     }
   }catch(e){ console.warn('[GMC] claimGuestCredits failed',e); }
 }
+if(store.get('gmc_has_account')) document.getElementById('homePrice').classList.add('hidden');
 auth.onAuthStateChanged(rawUser=>{
   const anon=!!(rawUser&&rawUser.isAnonymous);
   guestUser=anon?rawUser:null;
   const user=anon?null:rawUser;
   currentUser=user;
+  authSettled=true;
   if(user) store.set('gmc_has_account','1');
   // GA user_id is the Firebase uid (an opaque id, never the email), so one person's
   // phone and laptop count as one user
@@ -1680,7 +1685,25 @@ function updateCreditsDisplay(){
   else if(userCredits!==null){ chip.textContent=`${userCredits} credit${userCredits!==1?'s':''}`; chip.className='credits-chip'+(userCredits<=0?' empty':''); }
   else { chip.classList.add('hidden'); }
 }
+// Price line on the first screen: only for signed-out visitors who haven't paid.
+// Once the free report is used it becomes a link to the packs.
+let authSettled=false;
+function homePriceUsed(){ return !!store.get(GUEST_KEY); }
+function updateHomePrice(){
+  const el=document.getElementById('homePrice'), used=homePriceUsed();
+  // Don't flash it at account holders while their sign-in loads
+  const loading=!authSettled && !!store.get('gmc_has_account');
+  el.classList.toggle('hidden',loading || !!currentUser || guestPaid());
+  el.textContent=used?`Get 5 full reports for ${PAYWALL_PRICE} ›`:`Your first full report is free. Then 5 for ${PAYWALL_PRICE}.`;
+  el.style.cursor=used?'pointer':'default';
+}
+function homePriceTap(){
+  if(!homePriceUsed()) return;
+  track('home_price_click');
+  openBuy();
+}
 function updateUnlimitedNote(){
+  updateHomePrice();
   const note=document.getElementById('unlimitedNote');
   if(payer() && hasUnlimited){ note.classList.remove('hidden'); }
   else { note.classList.add('hidden'); }
@@ -3007,6 +3030,7 @@ function show(id){
   screens.forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));
   document.querySelectorAll('.app').forEach(x=>x.scrollTop=0);
   currentScreen=id;
+  if(id==='home') updateHomePrice();
 }
 
 // ── 11. MORE MENU ────────────────────────────────────────────────────────────
