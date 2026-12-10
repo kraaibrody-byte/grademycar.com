@@ -193,6 +193,8 @@ h1{font-size:32px;line-height:1.05;margin:8px 0 9px;letter-spacing:-1.5px;color:
 .modal input{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 13px;margin-bottom:10px;outline:none;font-size:16px}
 .primary:disabled{opacity:.6;cursor:default}
 button.credits-chip{border:0;cursor:pointer}
+/* The report opens on what owners report and what to check, as the card promised */
+#addDetails,#ownerReports{order:-1}
 .buy-link{display:block;text-align:center;font-size:12px;color:var(--blue);font-weight:700;margin-top:10px;cursor:pointer;background:none;border:0;width:100%;padding:6px}
 /* Buy credits screen */
 .plan{position:relative;display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;cursor:pointer;color:var(--ink)}
@@ -404,6 +406,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
   .res-body:has(#signupPrompt.hidden):has(#ownerCard.hidden) .prem-inputs>div{flex:1}
   .gc{width:84px;height:84px;font-size:28px}
   #premiumResults:not(.hidden){display:grid!important;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  #ownerReports{order:0}
+  #addDetails{grid-column:1/-1}
   #premiumResults>.risk-card,#premiumResults>.est-note,#premiumResults>.nhtsa-card{grid-column:1/-1}
   #premiumResults:has(#issuesSection.hidden) #ownerReports,#premiumResults:has(#ownerReports.hidden) #issuesSection{grid-column:1/-1}
   .res-body>div:last-child{display:flex;gap:12px;max-width:560px;width:100%;justify-self:center}
@@ -686,11 +690,11 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <b id="spHead">Your first full report is free</b>
             <div id="spSub" style="font-size:13px;color:#64748B;margin:2px 0 6px">Free with an account. No card needed.</div>
             <!-- Under a guest's free report only (showGuestSaveCard): the paid option leads, the free account is the smaller link -->
-            <button class="primary hidden" id="spBuy" onclick="track('select_plan_link',{source:'guest_save_card'});purchaseBundle('starter',this)">Get 5 full reports · $1.99</button>            <span class="sp-more hidden" id="spSaveLink" onclick="showGuestSaveForm()">Or save this report with a free account (+1 free report) ›</span>
+            <button class="primary hidden" id="spBuy" onclick="track('select_plan_link',{source:this.dataset.source||'guest_save_card'});purchaseBundle('starter',this)">Get 5 full reports · $1.99</button>            <span class="sp-more hidden" id="spSaveLink" onclick="showGuestSaveForm()">Or save this report with a free account (+1 free report) ›</span>
             <div id="spForm">
               <ul class="sp-perks" id="spPerks"></ul>
-              <!-- First report for signed-out visitors: no form, just a jump to the mileage box (guestFreeAvailable) -->
-              <button class="primary hidden" id="spGuestBtn" onclick="goToGuestReport()">See the full report free</button>
+              <!-- First report for signed-out visitors: no form, opens the report in one tap (guestFreeAvailable) -->
+              <button class="primary hidden" id="spGuestBtn" onclick="goToGuestReport()">See my free report</button>
               <div id="spAuth">
               <!-- Inside Instagram/Facebook: email links open in another browser and Google is blocked,
                    so these visitors sign up with a password right here (signupPromptPassword) -->
@@ -757,6 +761,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
 
           <!-- Premium results -->
           <div id="premiumResults" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+
+            <button class="buy-link hidden" id="addDetails" onclick="addReportDetails()">Have a car in mind? Add its mileage and price ›</button>
 
             <!-- Deal score -->
             <div class="deal-card" id="dealCard">
@@ -1003,7 +1009,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.09b';
+const APP_VERSION='2026.12.10';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1888,15 +1894,30 @@ function guestFreeAvailable(){
 }
 function goToGuestReport(){
   track('signup_prompt_click',Object.assign({source:'post_grade',prompt:'guest_teaser'},gradeParams()));
+  // One tap: the mileage box is optional, and 16 of the 55 people sent to it never opened
+  // the report (Dec 2026). They can add mileage and price from inside the report.
+  document.getElementById('signupPrompt').classList.add('hidden');
+  unlockPremium();
+  document.getElementById('premiumLoading').scrollIntoView({block:'center'});
+}
+// From inside the report: back to the mileage and price boxes, then update the same report
+let updatingReport=false;
+function addReportDetails(){
+  updatingReport=true;
+  track('report_add_details',gradeParams());
+  document.getElementById('premiumResults').classList.add('hidden');
+  document.getElementById('signupPrompt').classList.add('hidden');
+  document.getElementById('premiumUnlockSection').classList.remove('hidden');
+  document.getElementById('unlockBtn').textContent='Update my report';
   const m=document.getElementById('premMileage');
-  m.scrollIntoView({behavior:'smooth',block:'center'});
-  setTimeout(()=>m.focus({preventScroll:true}),400);
+  m.scrollIntoView({block:'center'});
+  m.focus({preventScroll:true});
 }
 // Teaser (no form) while the free report is available, the sign-up form otherwise
 function setGuestMode(guest){
   document.getElementById('spGuestBtn').classList.toggle('hidden',!guest);
   document.getElementById('spAuth').classList.toggle('hidden',guest);
-  document.getElementById('spSub').textContent=guest?'Free. No account needed.':'Free with an account. No card needed.';
+  document.getElementById('spSub').textContent=guest?`First report free, no account needed. Then 5 for ${PAYWALL_PRICE}.`:'Free with an account. No card needed.';
 }
 // The card moves under the report after a guest unlock; this puts it back on the next grade
 let spAnchor=null;
@@ -1929,6 +1950,7 @@ function showGuestSaveCard(){
   document.getElementById('spSub').textContent=`Get full reports on 5 more cars for ${PAYWALL_PRICE}. Credits never expire.`;
   document.getElementById('spPerks').innerHTML='';
   document.getElementById('spForm').classList.add('hidden');
+  document.getElementById('spBuy').dataset.source='guest_save_card';
   document.getElementById('spBuy').classList.remove('hidden');
   document.getElementById('spSaveLink').classList.remove('hidden');
   document.getElementById('compareOffer').classList.add('hidden');
@@ -1975,6 +1997,7 @@ function renderCompareOffer(found){
 }
 
 function onGradeShown(found){
+  updatingReport=false;
   document.getElementById('exampleBanner').classList.toggle('hidden',!showingExample);
   if(found && !showingExample) noteCarSeen(currentVehicle);
   renderCompareOffer(found);
@@ -1991,6 +2014,20 @@ function onGradeShown(found){
     document.getElementById('spHead').textContent=hasUnlimited?'Save your unlimited pass':`Save your ${userCredits} credit${userCredits!==1?'s':''}`;
     document.getElementById('spSub').textContent='They\'re only on this phone right now. Create a free account to keep them.';
     document.getElementById('spPerks').innerHTML='';
+  }
+  // The price sits right under the grade, so people see it before opening a report.
+  // price_note_shown = the line under the free report; paywall_view = an actual buy button.
+  else if(guest){
+    track('price_note_shown',gradeParams());
+  }
+  // Free report used: the pack leads, with the free account below it. The comparing-cars
+  // card above already has the same button from the 3rd car on.
+  else if(document.getElementById('compareOffer').classList.contains('hidden')){
+    document.getElementById('spSub').textContent=`Get full reports on 5 cars for ${PAYWALL_PRICE}, or sign up for 1 more free.`;
+    const buy=document.getElementById('spBuy');
+    buy.dataset.source='post_grade';
+    buy.classList.remove('hidden');
+    track('paywall_view',Object.assign({source:'post_grade',signed_in:'no'},gradeParams()));
   }
   track('signup_prompt_shown',Object.assign({source:'post_grade',prompt:guest?'guest_teaser':'free_report'},gradeParams()));
 }
@@ -2021,13 +2058,10 @@ function renderSignupPerks(){
   const more=Math.max(0,issues.length-1), risk=riskIssue(r);
   const perks=[];
   const recalled=issues.slice(1).filter(i=>i.recall).length;
-  // Headline names this car and what's hidden, so the card reads as "the rest of
-  // this car's report", not a generic account pitch
+  // Headline speaks to someone shopping for this car; what's hidden is listed under it
   const name=currentVehicle?vehicleName(currentVehicle):'this car';
-  document.getElementById('spHead').textContent=more
-    ? `${more} more problem${more>1?'s':''} on the ${name}`
-    : `What to check on the ${name}`;
-  if(more) perks.push(`What they are${recalled?`, and which ${recalled>1?`${recalled} have a recall`:'one has a recall'} (dealers fix recalls free)`:''}`);
+  document.getElementById('spHead').textContent=`Buying this ${name}? See what to check first`;
+  if(more) perks.push(`${more} more reported problem${more>1?'s':''}${recalled?`, and which ${recalled>1?`${recalled} have a recall`:'one has a recall'} (dealers fix recalls free)`:''}`);
   if(risk) perks.push(`When ${risk.label.toLowerCase()} usually starts, and where this car falls`);
   if(issues.length) perks.push('What to check on a test drive');
   perks.push('Miles left and a deal score for the asking price');
@@ -2582,8 +2616,9 @@ async function unlockPremium(){
   const unlockBtn=document.getElementById('unlockBtn');
   if(guest){
     store.set(GUEST_KEY,guestCarKey(currentVehicle));
-    track('unlock_attempt',{make,model,year:String(year),guest:true,has_mileage:hasMileage});
-    track('unlock_report',{make,model,year:String(year),guest:true,unlimited:false,credit_spent:false,has_price:price>0,has_mileage:hasMileage});
+    // Adding mileage to a report that's already open isn't a second unlock
+    if(!updatingReport) track('unlock_attempt',{make,model,year:String(year),guest:true,has_mileage:hasMileage});
+    if(!updatingReport) track('unlock_report',{make,model,year:String(year),guest:true,unlimited:false,credit_spent:false,has_price:price>0,has_mileage:hasMileage});
   }else{
     if(creditsPending()){ toast('Adding your credits, one moment…'); return; }
     if(outOfCredits()){
@@ -2652,6 +2687,9 @@ async function unlockPremium(){
 
     document.getElementById('premiumLoading').classList.add('hidden');
     document.getElementById('premiumResults').classList.remove('hidden');
+    document.getElementById('addDetails').classList.toggle('hidden',!guest||(mileage>0&&price>0));
+    if(guest) document.getElementById('premiumResults').scrollIntoView({block:'start'});
+    updatingReport=false;
     if(guest) showGuestSaveCard();
 
   }catch(err){
