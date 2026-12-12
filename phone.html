@@ -484,6 +484,18 @@ select.prem-input{-webkit-appearance:none;appearance:none}
           <div class="switch" onclick="document.getElementById('noCreditsModal').classList.add('hidden')">Not now</div>
         </div>
       </div>
+      <!-- Inside Instagram/TikTok, before checkout: Apple Pay / Google Pay don't work there, and
+           0 of 4 in-app checkouts were paid vs 1 of 3 in a real browser (Dec 2026). iabPayPrompt -->
+      <div id="iabPayModal" class="modal-wrap hidden" onclick="if(event.target===this)iabPayClose()">
+        <div class="modal">
+          <h2 id="iabPayTitle">Pay with Apple Pay?</h2>
+          <p class="sub" id="iabPayBody">Instagram's browser can't use Apple Pay. Open this page in Safari and you'll go straight to checkout for this car.</p>
+          <button class="primary" id="iabPayOpen" onclick="iabPayOpenBrowser()">Open in Safari</button>
+          <div class="buy-note hidden" id="iabPayHelp" style="margin-top:10px"></div>
+          <div class="switch" onclick="iabPayCardHere()">Pay with card here instead</div>
+          <div class="switch" onclick="iabPayClose()">Not now</div>
+        </div>
+      </div>
 
       <div id="authModal" class="modal-wrap hidden" onclick="if(event.target===this)closeAccount()">
         <div class="modal" style="position:relative">
@@ -1052,7 +1064,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.12a';
+const APP_VERSION='2026.12.12b';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -3463,15 +3475,75 @@ window.addEventListener('pageshow',e=>{
   document.querySelectorAll('.plan,#unlockBtn,#noCreditsBuy').forEach(b=>b.disabled=false);
   document.querySelectorAll('.plan').forEach(b=>{ const id=b.dataset.bundle, per=b.querySelector('.plan-per'); if(per&&PLAN_PER[id]) per.textContent=PLAN_PER[id]; });
   document.getElementById('noCreditsBuy').textContent=`Unlock for ${PAYWALL_PRICE}`;
-  document.querySelectorAll('#spBuy,#coBuy').forEach(b=>{ b.disabled=false; b.textContent=`Get 5 full reports · ${PAYWALL_PRICE}`; });
+  document.getElementById('spBuy').disabled=false;
+  document.getElementById('spBuy').textContent=`Get 5 full reports · ${PAYWALL_PRICE}`;
+  document.getElementById('coBuy').disabled=false;
+  document.getElementById('coBuy').textContent=`Unlock this report + 4 more · ${PAYWALL_PRICE}`;
   document.getElementById('packBuy').disabled=false;
   document.getElementById('packBuy').textContent=`Get the Before You Buy Pack · ${PACK_PRICE}`;
   document.getElementById('packAltBuy').textContent=`Just want 5 more reports? ${PAYWALL_PRICE} ›`;
   setUnlockLabel();
 });
 const PLAN_PER={starter:'$0.40 / report',value:'$0.33 / report',weekend:'2 days',extended:'14 days'};
-async function purchaseBundle(bundleType, srcBtn){
+// ── IN-APP BROWSER CHECKOUT ──
+// Instagram/TikTok's browser has no Apple Pay / Google Pay, so first offer to finish in
+// Safari/Chrome. The car and plan ride along in the link (storage doesn't carry over),
+// and handleCarLink/handleBuyLink start checkout there.
+const IS_IOS_UA=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+const IS_ANDROID_UA=/Android/i.test(navigator.userAgent);
+let iabPending=null;
+function iabAppName(){
+  const ua=navigator.userAgent;
+  return /musical_ly|TikTok/i.test(ua)?'TikTok':/Snapchat/i.test(ua)?'Snapchat':/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)?'Facebook':/Messenger/i.test(ua)?'Messenger':'Instagram';
+}
+function iabHandoffUrl(bundleType){
+  const v=currentVehicle, q=new URLSearchParams();
+  if(v){ q.set('year',v.year); q.set('make',v.make); q.set('model',v.model); }
+  q.set('buy',bundleType); q.set('src','iab_handoff');
+  return `https://www.grademycar.com/phone.html?${q}`;
+}
+function iabPayPrompt(bundleType, srcBtn){
+  iabPending={bundleType,srcBtn};
+  const app=iabAppName(), wallet=IS_ANDROID_UA?'Google Pay':'Apple Pay', browser=IS_ANDROID_UA?'Chrome':'Safari';
+  const v=currentVehicle;
+  document.getElementById('iabPayTitle').textContent=`Pay with ${wallet}?`;
+  document.getElementById('iabPayBody').textContent=`${app}'s browser can't use ${wallet}. Open this page in ${browser} and you'll go straight to checkout${v?` for the ${vehicleName(v)}`:''}.`;
+  document.getElementById('iabPayOpen').textContent=`Open in ${browser}`;
+  document.getElementById('iabPayHelp').classList.add('hidden');
+  document.getElementById('iabPayModal').classList.remove('hidden');
+  track('iab_pay_prompt',{bundle:bundleType,app,os:IS_ANDROID_UA?'android':IS_IOS_UA?'ios':'other'});
+}
+function iabPayClose(){
+  if(iabPending) track('iab_pay_choice',{choice:'not_now',bundle:iabPending.bundleType});
+  iabPending=null;
+  document.getElementById('iabPayModal').classList.add('hidden');
+}
+function iabPayCardHere(){
+  const p=iabPending; iabPending=null;
+  document.getElementById('iabPayModal').classList.add('hidden');
+  if(!p) return;
+  track('iab_pay_choice',{choice:'card_here',bundle:p.bundleType});
+  purchaseBundle(p.bundleType,p.srcBtn,true);
+}
+function iabPayOpenBrowser(){
+  if(!iabPending) return;
+  const url=iabHandoffUrl(iabPending.bundleType);
+  track('iab_pay_choice',{choice:'open_browser',bundle:iabPending.bundleType});
+  const help=document.getElementById('iabPayHelp');
+  if(IS_ANDROID_UA){
+    const u=new URL(url);
+    location.href=`intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+    help.textContent='Nothing happened? Tap ⋮ at the top and choose Open in Chrome (or Open in browser).';
+  }else{
+    // Opens Safari from in-app browsers on recent iOS; the tip covers older ones
+    location.href='x-safari-'+url;
+    help.textContent='Nothing happened? Tap ••• at the top and choose Open in external browser.';
+  }
+  setTimeout(()=>help.classList.remove('hidden'),1200);
+}
+async function purchaseBundle(bundleType, srcBtn, cardHere){
   if(checkoutBusy) return; // one Stripe session per tap
+  if(IN_APP && !cardHere){ iabPayPrompt(bundleType,srcBtn); return; }
   // The pack is for one car, so the server needs to know which
   const packCar=bundleType==='pack'?currentVehicle:null;
   if(bundleType==='pack' && !packCar){ toast('Search for a car first'); return; }
@@ -3600,6 +3672,27 @@ async function purchaseBundle(bundleType, srcBtn){
   });
   await checkGrade();
   if(authKnown && currentResult?.grade && guestFreeAvailable()) goToGuestReport('home_hero');
+  startHandoffCheckout(q.get('buy'));
+})();
+// buy=<bundle> (from iabPayOpenBrowser): opened in Safari/Chrome to pay, so go straight to
+// checkout once sign-in has settled. Without a car (buy screen) handleBuyLink calls this.
+async function startHandoffCheckout(bundle){
+  if(!BUNDLE_IDS.includes(bundle)) return;
+  // Still in an in-app browser (e.g. the Chrome jump fell back): just show the car
+  if(IN_APP) return;
+  if(bundle==='pack' && !currentVehicle) return;
+  await new Promise(done=>{
+    const unsub=auth.onAuthStateChanged(()=>{ done(); setTimeout(()=>unsub()); });
+    setTimeout(done,3000);
+  });
+  track('iab_handoff_open',{bundle});
+  purchaseBundle(bundle);
+}
+(function handleBuyLink(){
+  const q=new URLSearchParams(location.search);
+  if(!q.get('buy') || q.get('year')) return;
+  history.replaceState(null,'',location.pathname);
+  startHandoffCheckout(q.get('buy'));
 })();
 function toast(msg){
   const t=document.getElementById('toast');
