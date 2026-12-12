@@ -708,7 +708,10 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <button class="x" onclick="dismissCompareOffer()" aria-label="Dismiss">✕</button>
             <b id="coHead">Comparing cars?</b>
             <div id="coSub">Get full reports on 5 cars for $1.99. Credits never expire.</div>
-            <button class="primary" id="coBuy" onclick="track('select_plan_link',{source:'compare_offer',cars_seen:String(carsSeenCount())});purchaseBundle('starter',this)">Get 5 full reports · $1.99</button>
+            <!-- What the full report adds for THIS car (carPerks), so the offer isn't generic -->
+            <ul class="sp-perks" id="coPerks"></ul>
+            <button class="primary" id="coBuy" onclick="track('select_plan_link',{source:'compare_offer',cars_seen:String(carsSeenCount())});purchaseBundle('starter',this)">Unlock this report + 4 more · $1.99</button>
+            <span class="sp-more" id="coFree" onclick="compareToSignup()">Or get 1 more report free with an account ›</span>
             <span class="sp-more" onclick="openBuy()">Shopping all weekend? See unlimited passes ›</span>
           </div>
 
@@ -1049,7 +1052,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.10e';
+const APP_VERSION='2026.12.12a';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -2156,8 +2159,26 @@ function renderCompareOffer(found){
   const show=found && !showingExample && !compareDismissed && nextCosts && n>=3;
   el.classList.toggle('hidden',!show);
   if(!show) return;
-  document.getElementById('coHead').textContent=`Comparing cars? That's ${n} so far`;
+  // Speak to this car (Dec 2026: a shopper scrolled past the generic card 12 times without a tap)
+  const name=vehicleName(currentVehicle);
+  document.getElementById('coHead').textContent=`Buying this ${name}? See what to check first`;
+  document.getElementById('coSub').textContent=`That's ${n} cars so far. The full report on this one shows:`;
+  document.getElementById('coPerks').innerHTML=carPerks().map(t=>`<li>${esc(t)}</li>`).join('');
+  // Signed-out: the free-account route is a small link here instead of a second card below
+  document.getElementById('coFree').classList.toggle('hidden',!!currentUser);
   track('paywall_view',{source:'compare_offer',cars_seen:String(n),signed_in:currentUser?'yes':'no'});
+}
+// From the comparing-cars card: swap it for the free sign-up card (1 more free report)
+function compareToSignup(){
+  track('signup_prompt_click',Object.assign({source:'compare_offer',prompt:'free_report'},gradeParams()));
+  document.getElementById('compareOffer').classList.add('hidden');
+  setupSignupForm();
+  renderSignupPerks();
+  setGuestMode(false);
+  const el=document.getElementById('signupPrompt');
+  el.classList.remove('hidden');
+  el.scrollIntoView({block:'center',behavior:'smooth'});
+  track('signup_prompt_shown',Object.assign({source:'compare_offer',prompt:'free_report'},gradeParams()));
 }
 
 function onGradeShown(found){
@@ -2167,7 +2188,9 @@ function onGradeShown(found){
   packShown=''; renderPack();
   renderCompareOffer(found);
   signupPromptHome();
-  const offer=!currentUser && found && !showingExample;
+  // One offer at a time: when the comparing-cars card shows, the free sign-up is a link in it
+  const comparing=!document.getElementById('compareOffer').classList.contains('hidden');
+  const offer=!currentUser && found && !showingExample && !comparing;
   document.getElementById('signupPrompt').classList.toggle('hidden',!offer);
   if(!offer) return;
   setupSignupForm();
@@ -2218,19 +2241,22 @@ function setupSignupForm(){
 // What the full report adds for THIS car, from its own data, so the offer is concrete.
 // Only lines the car really has are shown (no problem count without NHTSA themes, no
 // mileage line without mileage data).
-function renderSignupPerks(){
+function carPerks(){
   const r=currentVehicle?.rating||{}, issues=r.issues||[];
   const more=Math.max(0,issues.length-1), risk=riskIssue(r);
   const perks=[];
   const recalled=issues.slice(1).filter(i=>i.recall).length;
-  // Headline speaks to someone shopping for this car; what's hidden is listed under it
-  const name=currentVehicle?vehicleName(currentVehicle):'this car';
-  document.getElementById('spHead').textContent=`Buying this ${name}? See what to check first`;
   if(more) perks.push(`${more} more reported problem${more>1?'s':''}${recalled?`, and which ${recalled>1?`${recalled} have a recall`:'one has a recall'} (dealers fix recalls free)`:''}`);
   if(risk) perks.push(`When ${risk.label.toLowerCase()} usually starts, and where this car falls`);
   if(issues.length) perks.push('What to check on a test drive');
   perks.push('Miles left and a deal score for the asking price');
-  document.getElementById('spPerks').innerHTML=perks.map(t=>`<li>${esc(t)}</li>`).join('');
+  return perks;
+}
+function renderSignupPerks(){
+  // Headline speaks to someone shopping for this car; what's hidden is listed under it
+  const name=currentVehicle?vehicleName(currentVehicle):'this car';
+  document.getElementById('spHead').textContent=`Buying this ${name}? See what to check first`;
+  document.getElementById('spPerks').innerHTML=carPerks().map(t=>`<li>${esc(t)}</li>`).join('');
 }
 function dismissSignupPrompt(byUser){
   const el=document.getElementById('signupPrompt');
