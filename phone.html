@@ -491,7 +491,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
           <h2 id="iabPayTitle">Pay with Apple Pay?</h2>
           <p class="sub" id="iabPayBody">Instagram's browser can't use Apple Pay. Open this page in Safari and you'll go straight to checkout for this car.</p>
           <button class="primary" id="iabPayOpen" onclick="iabPayOpenBrowser()">Open in Safari</button>
-          <div class="buy-note hidden" id="iabPayHelp" style="margin-top:10px"></div>
+          <div class="buy-note hidden" id="iabPayHelp" style="margin:4px 0 12px;font-size:15px;line-height:1.8;color:var(--navy);text-align:left;background:#F1F5F9;border-radius:12px;padding:10px 14px"></div>
           <div class="switch" onclick="iabPayCardHere()">Pay with card here instead</div>
           <div class="switch" onclick="iabPayClose()">Not now</div>
         </div>
@@ -1064,7 +1064,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.12b';
+const APP_VERSION='2026.12.12c';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -3502,24 +3502,51 @@ function iabHandoffUrl(bundleType){
   q.set('buy',bundleType); q.set('src','iab_handoff');
   return `https://www.grademycar.com/phone.html?${q}`;
 }
+// The app's own "Open in browser" menu opens the page's current address, so while the
+// prompt is up that address is the handoff link (checkout starts in Safari/Chrome)
+let iabPrevUrl=null;
+function iabSetAddress(bundleType){
+  iabPrevUrl=location.pathname+location.search;
+  const u=new URL(iabHandoffUrl(bundleType));
+  try{ history.replaceState(null,'',u.pathname+u.search); }catch(e){}
+}
+function iabRestoreAddress(){
+  if(iabPrevUrl===null) return;
+  try{ history.replaceState(null,'',iabPrevUrl); }catch(e){}
+  iabPrevUrl=null;
+}
 function iabPayPrompt(bundleType, srcBtn){
   iabPending={bundleType,srcBtn};
   const app=iabAppName(), wallet=IS_ANDROID_UA?'Google Pay':'Apple Pay', browser=IS_ANDROID_UA?'Chrome':'Safari';
-  const v=currentVehicle;
+  const v=currentVehicle, forCar=v?` for the ${vehicleName(v)}`:'';
+  iabSetAddress(bundleType);
   document.getElementById('iabPayTitle').textContent=`Pay with ${wallet}?`;
-  document.getElementById('iabPayBody').textContent=`${app}'s browser can't use ${wallet}. Open this page in ${browser} and you'll go straight to checkout${v?` for the ${vehicleName(v)}`:''}.`;
-  document.getElementById('iabPayOpen').textContent=`Open in ${browser}`;
-  document.getElementById('iabPayHelp').classList.add('hidden');
+  const help=document.getElementById('iabPayHelp');
+  if(IS_ANDROID_UA){
+    document.getElementById('iabPayBody').textContent=`${app}'s browser can't use ${wallet}. Open this page in ${browser} and you'll go straight to checkout${forCar}.`;
+    document.getElementById('iabPayOpen').textContent=`Open in ${browser}`;
+    document.getElementById('iabPayOpen').classList.remove('hidden');
+    help.classList.add('hidden');
+  }else{
+    // iPhone: no button can leave the app reliably (Dec 2026 test), so show the menu steps
+    const menu=app==='Instagram'?'Open in external browser':'Open in browser';
+    document.getElementById('iabPayBody').textContent=`${app}'s browser can't use ${wallet}. Open this page in ${browser} and it goes straight to checkout${forCar}:`;
+    document.getElementById('iabPayOpen').classList.add('hidden');
+    help.innerHTML=`<b>1.</b> Tap <b>•••</b> at the top right<br><b>2.</b> Tap <b>${esc(menu)}</b>`;
+    help.classList.remove('hidden');
+  }
   document.getElementById('iabPayModal').classList.remove('hidden');
   track('iab_pay_prompt',{bundle:bundleType,app,os:IS_ANDROID_UA?'android':IS_IOS_UA?'ios':'other'});
 }
 function iabPayClose(){
   if(iabPending) track('iab_pay_choice',{choice:'not_now',bundle:iabPending.bundleType});
   iabPending=null;
+  iabRestoreAddress();
   document.getElementById('iabPayModal').classList.add('hidden');
 }
 function iabPayCardHere(){
   const p=iabPending; iabPending=null;
+  iabRestoreAddress();
   document.getElementById('iabPayModal').classList.add('hidden');
   if(!p) return;
   track('iab_pay_choice',{choice:'card_here',bundle:p.bundleType});
@@ -3530,15 +3557,10 @@ function iabPayOpenBrowser(){
   const url=iabHandoffUrl(iabPending.bundleType);
   track('iab_pay_choice',{choice:'open_browser',bundle:iabPending.bundleType});
   const help=document.getElementById('iabPayHelp');
-  if(IS_ANDROID_UA){
-    const u=new URL(url);
-    location.href=`intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
-    help.textContent='Nothing happened? Tap ⋮ at the top and choose Open in Chrome (or Open in browser).';
-  }else{
-    // Opens Safari from in-app browsers on recent iOS; the tip covers older ones
-    location.href='x-safari-'+url;
-    help.textContent='Nothing happened? Tap ••• at the top and choose Open in external browser.';
-  }
+  // Android only (iPhone shows the menu steps instead of this button)
+  const u=new URL(url);
+  location.href=`intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+  help.textContent='Nothing happened? Tap ⋮ at the top and choose Open in Chrome (or Open in browser).';
   setTimeout(()=>help.classList.remove('hidden'),1200);
 }
 async function purchaseBundle(bundleType, srcBtn, cardHere){
