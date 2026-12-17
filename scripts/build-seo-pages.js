@@ -130,7 +130,7 @@ const SEGMENTS = [
     ['mercedes-benz', 'glc', 'Mercedes-Benz', 'GLC'], ['mercedes-benz', 'gle', 'Mercedes-Benz', 'GLE'],
     ['acura', 'mdx', 'Acura', 'MDX'], ['acura', 'rdx', 'Acura', 'RDX'], ['acura', 'tlx', 'Acura', 'TLX'],
     ['audi', 'a4', 'Audi', 'A4'], ['audi', 'q5', 'Audi', 'Q5'],
-    ['audi', 'a3', 'Audi', 'A3'], ['audi', 'a6', 'Audi', 'A6'], ['audi', 'q7', 'Audi', 'Q7'],
+    ['audi', 'a3', 'Audi', 'A3'], ['audi', 'a5', 'Audi', 'A5'], ['audi', 'a6', 'Audi', 'A6'], ['audi', 'q7', 'Audi', 'Q7'],
     ['bmw', 'x1', 'BMW', 'X1'], ['lexus', 'is', 'Lexus', 'IS'], ['lexus', 'gx', 'Lexus', 'GX'],
     ['mercedes-benz', 's-class', 'Mercedes-Benz', 'S-Class'], ['mercedes-benz', 'cla', 'Mercedes-Benz', 'CLA'],
     ['volvo', 'xc90', 'Volvo', 'XC90'], ['volvo', 'xc60', 'Volvo', 'XC60'], ['porsche', 'cayenne', 'Porsche', 'Cayenne'],
