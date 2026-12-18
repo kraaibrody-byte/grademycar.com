@@ -42,6 +42,20 @@ Half of browsers (`PACK_SHARE` in phone.html) see the pack, half see the old $1.
 - To check a version yourself: `phone.html?internal=1&price_test=pack` (or `control`).
 - **Decide at 100 pack viewers.** 0 pack sales: change the offer. Otherwise keep whichever arm makes more dollars per viewer.
 
+## $25 car check (`/check.html`, started Dec 2026)
+
+A done-by-hand service: the buyer pays through a Stripe Payment Link (made in the Stripe dashboard, with a
+"Listing link" custom field and metadata `product=car_check`) and gets a written check by email.
+Until `PAYMENT_LINK` is set in check.html, the buttons open an email to support@ instead.
+
+| Event | Means |
+|---|---|
+| `car_check_view` | The page loaded. `src` = the `?src=` in the link (use `ig_story`, `ig_bio`, etc. when sharing it) |
+| `car_check_click` | They tapped a buy button. `where` (`hero`, `bottom`), `src`, `link_set` (`no` = the email fallback). Not a payment |
+| `purchase` | Sent by the Stripe webhook as for the packs, with `item_id` = `car_check` (from the link's metadata). The source of truth is Stripe |
+
+`src` also goes to Stripe as `client_reference_id`, so each sale shows where the buyer came from.
+
 ## Reliability pages (`/reliability/`, static SEO pages)
 
 `reliability/track.js` (added by `scripts/build-seo-pages.js`, so every regenerated page has it) uses the
