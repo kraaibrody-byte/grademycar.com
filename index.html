@@ -2654,7 +2654,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         await set(ref(database, `users/${userCredential.user.uid}`), {
                             email: email,
                             createdAt: serverTimestamp(),
-                            reportCredits: 1,
+                            reportCredits: (() => { try { return localStorage.getItem('gmc_guest_report'); } catch (e) { return null; } })() ? 0 : 1, // one free report per browser
                             totalSearches: 0,
                             totalPurchases: 0,
                             totalSpent: 0
@@ -2717,7 +2717,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             await set(userRef, {
                                 email: user.email || '',
                                 createdAt: serverTimestamp(),
-                                reportCredits: isNew ? 1 : 0,
+                                reportCredits: isNew && !(() => { try { return localStorage.getItem('gmc_guest_report'); } catch (e) { return null; } })() ? 1 : 0, // one free report per browser
                                 totalSearches: 0,
                                 totalPurchases: 0,
                                 totalSpent: 0
