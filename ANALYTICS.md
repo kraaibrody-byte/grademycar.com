@@ -60,6 +60,19 @@ and a waitlist form (email, optional mileage).
   Needs the rules from `AI/add-carwatch-rules.js --apply`; without them every join fails with `car_watch_error`.
 - **Decide at 300 people shown the card.** 10+ joins (about 3%): build a free garage with recall alerts first, then charge for Car Watch.
   Taps on Add but almost no joins after the price: the idea is wanted, the price isn't. Few taps at all: owners don't want it from us; drop it.
+## $25 car check (`/check.html`, started Dec 2026)
+
+A done-by-hand service: the buyer pays through a Stripe Payment Link (made in the Stripe dashboard, with a
+"Listing link" custom field and metadata `product=car_check`) and gets a written check by email.
+Until `PAYMENT_LINK` is set in check.html, the buttons open an email to support@ instead.
+
+| Event | Means |
+|---|---|
+| `car_check_view` | The page loaded. `src` = the `?src=` in the link (use `ig_story`, `ig_bio`, etc. when sharing it) |
+| `car_check_click` | They tapped a buy button. `where` (`hero`, `bottom`), `src`, `link_set` (`no` = the email fallback). Not a payment |
+| `purchase` | Sent by the Stripe webhook as for the packs, with `item_id` = `car_check` (from the link's metadata). The source of truth is Stripe |
+
+`src` also goes to Stripe as `client_reference_id`, so each sale shows where the buyer came from.
 
 ## Reliability pages (`/reliability/`, static SEO pages)
 
