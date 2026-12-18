@@ -42,6 +42,25 @@ Half of browsers (`PACK_SHARE` in phone.html) see the pack, half see the old $1.
 - To check a version yourself: `phone.html?internal=1&price_test=pack` (or `control`).
 - **Decide at 100 pack viewers.** 0 pack sales: change the offer. Otherwise keep whichever arm makes more dollars per viewer.
 
+## Car Watch demand test (owner subscription, started Dec 2026)
+
+A fake door: Car Watch (alerts before a car's known failure mileage, plus recall alerts) is not built and nothing is charged.
+On every graded car, phone.html shows a "Know before it breaks" card. "Add to my garage" reveals the price ($2.99/month)
+and a waitlist form (email, optional mileage).
+
+| Event | Means |
+|---|---|
+| `car_watch_shown` | The card was on the results screen for a car (once per car per page load). `joined` = `yes` if this browser already joined |
+| `car_watch_click` | They tapped **Add to my garage** and saw the price. `price` param |
+| `car_watch_join` | **The email was saved** to `car_watch_waitlist` (Realtime Database). `has_miles`, `signed_in` |
+| `car_watch_dismissed` | They closed the card. `step` = `intro` or `price` |
+| `car_watch_error` | The save failed (`msg`) |
+
+- Source of truth for joins: `car_watch_waitlist` in Realtime Database, exported with `AI/export-carwatch-waitlist.js` (one row per email).
+  Needs the rules from `AI/add-carwatch-rules.js --apply`; without them every join fails with `car_watch_error`.
+- **Decide at 300 people shown the card.** 10+ joins (about 3%): build a free garage with recall alerts first, then charge for Car Watch.
+  Taps on Add but almost no joins after the price: the idea is wanted, the price isn't. Few taps at all: owners don't want it from us; drop it.
+
 ## Reliability pages (`/reliability/`, static SEO pages)
 
 `reliability/track.js` (added by `scripts/build-seo-pages.js`, so every regenerated page has it) uses the
