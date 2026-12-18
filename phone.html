@@ -369,6 +369,12 @@ button.credits-chip{border:0;cursor:pointer}
 .owner-stats b{display:block;font-size:17px;color:var(--navy)}
 .owner-stats span{font-size:10px;color:var(--muted)}
 .owner-probs{font-size:12px;color:var(--ink);margin:0 0 10px;line-height:1.6}
+.cw-card{position:relative;border-color:#C7D2FE;background:linear-gradient(180deg,#fff,#F7F8FF)}
+.cw-card .x{position:absolute;top:8px;right:8px;border:0;background:none;color:#98A0AE;font-size:15px;cursor:pointer;padding:4px}
+.cw-tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);background:#EEF2FF;border-radius:999px;padding:2px 8px;margin-bottom:6px}
+.cw-card input{width:100%;height:42px;border:1px solid var(--line);border-radius:11px;padding:0 12px;font-size:15px;margin-bottom:8px;background:#fff}
+.cw-price{font-size:13px;color:var(--ink);margin:0 0 10px;line-height:1.5}
+.cw-err{font-size:12px;color:#DC2626;min-height:0;margin:-2px 0 6px}
 .owner-btn{width:100%;height:44px;border:1.5px solid #C7D2FE;background:#EEF2FF;color:var(--blue);border-radius:13px;font-weight:750;font-size:14px;cursor:pointer}
 .rate-q{font-size:13px;font-weight:700;color:var(--navy);margin:18px 0 8px}
 .rate-q small{font-weight:500;color:var(--muted)}
@@ -425,6 +431,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
   .res-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;padding:20px max(24px,calc((100% - var(--w))/2)) 0}
   .res-body>.example-banner,.res-body>.res-card:not(#premiumUnlockSection),#notFoundCard,#packCard,#premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{grid-column:1/-1}
   #ownerCard,#notFoundCard{order:1}
+  #carWatchCard{order:2;grid-column:1/-1}
   #premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{order:2}
   .res-body:not(:has(#signupPrompt.hidden)) #ownerCard{grid-column:1/-1}
   .res-body:has(#signupPrompt.hidden):has(#ownerCard.hidden) #premiumUnlockSection{grid-column:1/-1}
@@ -880,6 +887,10 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             </div>
 
           </div><!-- /premiumResults -->
+
+          <!-- Car Watch demand test, Dec 2026: a waitlist for a paid owner subscription that doesn't exist yet (renderCarWatch).
+               Below the report, so it never pushes the paid unlock down -->
+          <div class="owner-card cw-card hidden" id="carWatchCard"></div>
 
           <div class="disclaimer">Grades and scores are estimates for this make and model, not the specific car. Always get a pre-purchase inspection and check open recalls by VIN. <a href="/terms.html?from=app">Learn more</a></div>
 
@@ -2604,6 +2615,7 @@ async function checkGrade(){
     onGradeShown(!!(rating?.overall||rating?.tooNew));
     renderRiskTeaser();
     renderOwnerCard();
+    renderCarWatch();
     lookupStarted=false; lookupMethod=null; // the next lookup counts as a new start
   }catch(err){
     console.error('[GMC] checkGrade error:',err);
@@ -3247,6 +3259,87 @@ async function renderOwnerCard(){
   }
   el.classList.remove('hidden');
   if(!mine) track('owner_card_shown',{n});
+}
+
+// ── CAR WATCH: demand test for an owner subscription (Dec 2026) ──
+// A fake door. Nothing is built or charged: "Add to my garage" opens the price and a waitlist.
+// Events: car_watch_shown (card on screen) → car_watch_click (tapped Add, saw the price)
+// → car_watch_join (email saved). Waitlist: car_watch_waitlist/{pushId}, create-only, admin-read (AI/add-carwatch-rules.js).
+// Decision rule in ANALYTICS.md.
+const CW_PRICE='$2.99/month';
+const CW_JOINED_KEY='gmc_cw_joined';
+let cwDismissed=false, cwOpen=false, cwShownFor='';
+function cwParams(){ const v=currentVehicle||{}; return {make:v.make,model:v.model,year:String(v.year||'')}; }
+function cwRisk(){
+  const v=currentVehicle, top=riskIssue(v?.rating);
+  if(!top) return '';
+  const [lo,,hi]=v.rating.why.mi[top.key];
+  return `${esc(top.label)} on the ${esc(v.year)} ${esc(displayModel(v.model))} usually shows up between <b>${lo}k and ${hi}k miles</b>. `;
+}
+function renderCarWatch(){
+  const el=document.getElementById('carWatchCard');
+  const v=currentVehicle;
+  cwOpen=false;
+  if(!v||showingExample||cwDismissed||!v.rating?.overall||v.rating?.ungraded){ el.classList.add('hidden'); return; }
+  const name=esc(vehicleName(v));
+  if(store.get(CW_JOINED_KEY)){
+    el.innerHTML=`<span class="cw-tag">Car Watch · coming soon</span><span class="t">You're on the Car Watch waitlist</span><p>We'll email you when it launches.</p>`;
+  } else {
+    el.innerHTML=`<button class="x" onclick="dismissCarWatch()" aria-label="Dismiss">✕</button>
+      <span class="cw-tag">New · Car Watch</span>
+      <span class="t">Own a ${name}? Know before it breaks.</span>
+      <p>${cwRisk()}Add it to your garage and we'll warn you before it gets there, tell you what to ask your shop, and alert you when a new recall comes out.</p>
+      <button class="owner-btn" onclick="openCarWatch()">Add to my garage</button>`;
+  }
+  el.classList.remove('hidden');
+  const key=guestCarKey(v);
+  if(cwShownFor!==key){ cwShownFor=key; track('car_watch_shown',Object.assign({joined:store.get(CW_JOINED_KEY)?'yes':'no'},cwParams())); }
+}
+function dismissCarWatch(){
+  cwDismissed=true;
+  document.getElementById('carWatchCard').classList.add('hidden');
+  track('car_watch_dismissed',Object.assign({step:cwOpen?'price':'intro'},cwParams()));
+}
+function openCarWatch(){
+  cwOpen=true;
+  const el=document.getElementById('carWatchCard');
+  const name=esc(vehicleName(currentVehicle));
+  el.innerHTML=`<button class="x" onclick="dismissCarWatch()" aria-label="Dismiss">✕</button>
+    <span class="cw-tag">Car Watch · coming soon</span>
+    <span class="t">Watch your ${name}</span>
+    <p class="cw-price">Car Watch will be <b>${CW_PRICE}</b>, cancel anytime. It isn't open yet: join the waitlist and we'll email you when it launches. No charge now.</p>
+    <input id="cwMiles" type="number" inputmode="numeric" placeholder="Its mileage (optional)">
+    <input id="cwEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="you@email.com" value="${esc(currentUser?.email||'')}" onkeydown="if(event.key==='Enter')joinCarWatch()">
+    <div class="cw-err" id="cwErr"></div>
+    <button class="owner-btn" id="cwBtn" onclick="joinCarWatch()">Join the waitlist</button>`;
+  track('car_watch_click',Object.assign({price:CW_PRICE,signed_in:currentUser?'yes':'no'},cwParams()));
+}
+async function joinCarWatch(){
+  const btn=document.getElementById('cwBtn'), err=document.getElementById('cwErr');
+  if(btn.disabled) return;
+  const email=document.getElementById('cwEmail').value.trim().toLowerCase();
+  const miles=Math.round(Number(document.getElementById('cwMiles').value)||0);
+  err.textContent='';
+  if(!/^[^ @]+@[^ @]+\.[^ @]{2,}$/.test(email)||email.length>254){ err.textContent='Enter your email address, like name@gmail.com.'; return; }
+  if(miles<0||miles>999999){ err.textContent='That mileage doesn\'t look right.'; return; }
+  btn.disabled=true; btn.textContent='Saving…';
+  const v=currentVehicle;
+  const entry={email,year:Number(v.year),make:String(v.make).toLowerCase().slice(0,40),model:String(v.model).toLowerCase().slice(0,60),
+    price:CW_PRICE,source:'results_card',createdAt:{'.sv':'timestamp'}};
+  if(miles) entry.miles=miles;
+  try{
+    // POST: a new entry per join (create-only in the rules); the export drops repeat emails
+    const r=await fetch(`${DB_URL}/car_watch_waitlist.json`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(entry)});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    store.set(CW_JOINED_KEY,'1');
+    track('car_watch_join',Object.assign({price:CW_PRICE,has_miles:miles?'yes':'no',signed_in:currentUser?'yes':'no'},cwParams()));
+    document.getElementById('carWatchCard').innerHTML=`<span class="cw-tag">Car Watch · coming soon</span><span class="t">You're on the list</span><p>We'll email ${esc(email)} when Car Watch launches for your ${esc(vehicleName(v))}.</p>`;
+  }catch(e){
+    console.warn('[GMC] car watch join failed',e);
+    track('car_watch_error',Object.assign({msg:String(e.message||e).slice(0,80)},cwParams()));
+    err.textContent='Couldn\'t save that. Please try again.';
+    btn.disabled=false; btn.textContent='Join the waitlist';
+  }
 }
 
 // Year/make/model pickers for the form, filled the same way as the Search screen
