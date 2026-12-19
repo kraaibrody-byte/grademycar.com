@@ -1072,7 +1072,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.17';
+const APP_VERSION='2026.12.18';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1234,6 +1234,7 @@ function setAuthMode(mode){
   $('pwToggle').classList.toggle('hidden',confirming);
   $('pwToggle').textContent=usePassword?'Email me a link instead':'Use a password instead';
   $('googleBtn').classList.toggle('hidden',IN_APP||confirming);
+  $('googleBtn').disabled=false; $('appleBtn').disabled=false; // never reopen the modal with a stuck button
   $('appleBtn').classList.toggle('hidden',!APPLE_SIGNIN||IN_APP||confirming);
   $('inAppHint').classList.toggle('hidden',!IN_APP||confirming);
   $('forgotLink').classList.toggle('hidden',mode!=='signin');
@@ -1356,6 +1357,12 @@ function providerSignIn(method, btn, onErr){
     provider=new firebase.auth.OAuthProvider('apple.com');
     provider.addScope('email'); provider.addScope('name');
   } else provider=new firebase.auth.GoogleAuthProvider();
+  // On iPhone the popup is a new tab, and if it's closed or left without finishing,
+  // Firebase may never settle the promise, which left this button greyed out until a
+  // reload. So once the person is back on this page, let them tap again.
+  const unstick=()=>{ if(document.visibilityState==='visible') setTimeout(()=>{ btn.disabled=false; },800); };
+  window.addEventListener('focus',unstick);
+  document.addEventListener('visibilitychange',unstick);
   auth.signInWithPopup(provider)
     .then(cred=>onSignedIn(cred,method,source,car))
     .catch(err=>{
@@ -1363,7 +1370,11 @@ function providerSignIn(method, btn, onErr){
       if(err&&(err.code==='auth/popup-closed-by-user'||err.code==='auth/cancelled-popup-request'||err.code==='auth/user-cancelled')) return;
       (onErr||(e=>authMsg('err',friendlyAuthError(e),authErrorActions(e))))(err);
     })
-    .finally(()=>{ btn.disabled=false; finishSignIn(); });
+    .finally(()=>{
+      window.removeEventListener('focus',unstick);
+      document.removeEventListener('visibilitychange',unstick);
+      btn.disabled=false; finishSignIn();
+    });
 }
 function googleSignIn(){ providerSignIn('google',document.getElementById('googleBtn')); }
 function appleSignIn(){ providerSignIn('apple',document.getElementById('appleBtn')); }
