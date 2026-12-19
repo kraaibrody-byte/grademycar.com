@@ -391,11 +391,11 @@ function carPage(car, cars) {
 
   const canonical = `${SITE}/reliability/${car.slug}/`;
   const title = yearList.length
-    ? `${name} Reliability by Year: Best & Worst Years | GradeMyCar`
+    ? `${name} Best & Worst Years: Reliability Graded A–F by Year | GradeMyCar`
     : `${name} Reliability: ${ovr} Grade, Engine ${eng}, Transmission ${trn} | GradeMyCar`;
-  // Lead with what "by year" searchers want: which years to buy and which to avoid
+  // Lead with what searchers ask ("is it reliable", "best years"), then which years to buy and avoid
   const description = yearList.length && (best.length || avoid.length)
-    ? `${best.length ? `Best ${name} years: ${yearsList(best)}. ` : ''}${avoid.length ? `Years to avoid: ${yearsList(avoid.map(x => x.y).sort())}. ` : ''}Overall ${ovr} (${ENG} ${eng}, ${TRN} ${trn}) from NHTSA owner complaints. Grade any model year free.`
+    ? `Is the ${name} reliable? Overall ${ovr} from NHTSA owner complaints. ${best.length ? `Best years: ${yearsList(best)}. ` : ''}${avoid.length ? `Avoid: ${yearsList(avoid.map(x => x.y).sort())}. ` : ''}See the grade for every model year free.`
     : `Is the ${name} reliable? It gets ${article(ovr)} ${ovr} overall: ${eng} ${ENG}, ${trn} ${TRN}${life?.avgLifespan ? `, about ${miles(life.avgLifespan)}-mile lifespan` : ''}. Compare it to other ${seg.plural} and grade any model year free.`;
   const jsonld = [
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
