@@ -375,6 +375,11 @@ button.credits-chip{border:0;cursor:pointer}
 .cw-card input{width:100%;height:42px;border:1px solid var(--line);border-radius:11px;padding:0 12px;font-size:15px;margin-bottom:8px;background:#fff}
 .cw-price{font-size:13px;color:var(--ink);margin:0 0 10px;line-height:1.5}
 .cw-err{font-size:12px;color:#DC2626;min-height:0;margin:-2px 0 6px}
+.intent-card{position:relative}
+.intent-card .x{position:absolute;top:8px;right:8px;border:0;background:none;color:#98A0AE;font-size:15px;cursor:pointer;padding:4px}
+.intent-opts{display:flex;gap:8px;flex-wrap:wrap}
+.intent-opts button{flex:1 1 30%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--navy);font:650 13px/1.2 inherit;padding:6px 8px;cursor:pointer}
+.intent-opts button:active{background:#EEF2FF;border-color:#C7D2FE}
 .owner-btn{width:100%;height:44px;border:1.5px solid #C7D2FE;background:#EEF2FF;color:var(--blue);border-radius:13px;font-weight:750;font-size:14px;cursor:pointer}
 .rate-q{font-size:13px;font-weight:700;color:var(--navy);margin:18px 0 8px}
 .rate-q small{font-weight:500;color:var(--muted)}
@@ -432,6 +437,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
   .res-body>.example-banner,.res-body>.res-card:not(#premiumUnlockSection),#notFoundCard,#packCard,#premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{grid-column:1/-1}
   #ownerCard,#notFoundCard{order:1}
   #carWatchCard{order:2;grid-column:1/-1}
+  #intentCard{order:1;grid-column:1/-1}
   #premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{order:2}
   .res-body:not(:has(#signupPrompt.hidden)) #ownerCard{grid-column:1/-1}
   .res-body:has(#signupPrompt.hidden):has(#ownerCard.hidden) #premiumUnlockSection{grid-column:1/-1}
@@ -777,6 +783,9 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <div class="sp-sent hidden" id="spSent"></div>
           </div>
 
+          <!-- One-question survey, Dec 2026: are visitors shopping, curious or owners? (renderIntent) -->
+          <div class="owner-card intent-card hidden" id="intentCard"></div>
+
           <!-- Owner ratings for this model year, and the invite to add one (renderOwnerCard) -->
           <div class="owner-card hidden" id="ownerCard"></div>
 
@@ -1072,7 +1081,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.18';
+const APP_VERSION='2026.12.19';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -2627,6 +2636,7 @@ async function checkGrade(){
     renderRiskTeaser();
     renderOwnerCard();
     renderCarWatch();
+    renderIntent();
     lookupStarted=false; lookupMethod=null; // the next lookup counts as a new start
   }catch(err){
     console.error('[GMC] checkGrade error:',err);
@@ -3351,6 +3361,39 @@ async function joinCarWatch(){
     err.textContent='Couldn\'t save that. Please try again.';
     btn.disabled=false; btn.textContent='Join the waitlist';
   }
+}
+
+// ── SHOPPER INTENT: one question, once per browser (Dec 2026) ──
+// Are visitors shopping for a car, just curious, or owners? Answers decide what to sell.
+// Events: intent_shown (card on screen) → intent_answer (answer = shopping|curious|own) or intent_dismissed.
+const INTENT_KEY='gmc_intent';
+let intentShownLogged=false, intentHidden=false;
+function renderIntent(){
+  const el=document.getElementById('intentCard');
+  const v=currentVehicle;
+  if(!v||showingExample||intentHidden||store.get(INTENT_KEY)||!v.rating?.overall){ el.classList.add('hidden'); return; }
+  el.innerHTML=`<button class="x" onclick="dismissIntent()" aria-label="Dismiss">✕</button>
+    <span class="t">Quick question: are you shopping for a car right now?</span>
+    <div class="intent-opts">
+      <button onclick="answerIntent('shopping')">Yes, shopping</button>
+      <button onclick="answerIntent('curious')">Just curious</button>
+      <button onclick="answerIntent('own')">I own one</button>
+    </div>`;
+  el.classList.remove('hidden');
+  if(!intentShownLogged){ intentShownLogged=true; track('intent_shown',cwParams()); }
+}
+function answerIntent(answer){
+  store.set(INTENT_KEY,answer);
+  track('intent_answer',Object.assign({answer},cwParams()));
+  const el=document.getElementById('intentCard');
+  el.innerHTML=`<span class="t">Thanks!</span><p>That helps us build the right tools.</p>`;
+  setTimeout(()=>el.classList.add('hidden'),2500);
+}
+function dismissIntent(){
+  intentHidden=true;
+  store.set(INTENT_KEY,'dismissed');
+  document.getElementById('intentCard').classList.add('hidden');
+  track('intent_dismissed',cwParams());
 }
 
 // Year/make/model pickers for the form, filled the same way as the Search screen
