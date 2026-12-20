@@ -305,6 +305,7 @@ button.credits-chip{border:0;cursor:pointer}
 .sp-perks{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}
 .sp-perks li{position:relative;padding-left:22px;font-size:13px;color:var(--navy);line-height:1.4}
 .sp-perks li::before{content:'🔒';position:absolute;left:0;top:0;font-size:12px}
+.free-teaser .sp-perks li::before{content:'✓';color:var(--green);font-weight:800;font-size:13px}
 .signup-prompt.guest-save{border-color:#A7F3D0;background:#F0FDF4}
 .signup-prompt .primary{height:44px;font-size:14px}
 .sp-row{display:flex;gap:8px}
@@ -757,7 +758,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <div id="spForm">
               <ul class="sp-perks" id="spPerks"></ul>
               <!-- First report for signed-out visitors: no form, opens the report in one tap (guestFreeAvailable) -->
-              <button class="primary hidden" id="spGuestBtn" onclick="goToGuestReport()">See my free report</button>
+              <button class="primary hidden" id="spGuestBtn" onclick="goToGuestReport()">Show me the full report</button>
               <div id="spAuth">
               <!-- Inside Instagram/Facebook: email links open in another browser and Google is blocked,
                    so these visitors sign up with a password right here (signupPromptPassword) -->
@@ -1081,7 +1082,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.19';
+const APP_VERSION='2026.12.20';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -2116,10 +2117,13 @@ function addReportDetails(){
   m.focus({preventScroll:true});
 }
 // Teaser (no form) while the free report is available, the sign-up form otherwise
+// Dec 20 2026: the teaser no longer names a price or shows locks. Only 16% of visitors from
+// social tapped it (41% from search); the price and locks made a free report read as a paywall.
 function setGuestMode(guest){
   document.getElementById('spGuestBtn').classList.toggle('hidden',!guest);
   document.getElementById('spAuth').classList.toggle('hidden',guest);
-  document.getElementById('spSub').textContent=guest?`First report free, no account needed. Then 5 for ${PAYWALL_PRICE}.`:'Free with an account. No card needed.';
+  document.getElementById('signupPrompt').classList.toggle('free-teaser',guest);
+  document.getElementById('spSub').textContent=guest?'Free. No account, no card.':'Free with an account. No card needed.';
 }
 // The card moves under the report after a guest unlock; this puts it back on the next grade
 let spAnchor=null;
@@ -2233,9 +2237,8 @@ function onGradeShown(found){
   }
   // The price sits right under the grade, so people see it before opening a report.
   // price_note_shown = the line under the free report; paywall_view = an actual buy button.
-  else if(guest){
-    track('price_note_shown',gradeParams());
-  }
+  // (price_note_shown stopped Dec 20 2026: the free-report card no longer shows a price)
+  else if(guest){}
   // Free report used: the pack leads, with the free account below it. The comparing-cars
   // card above already has the same button from the 3rd car on.
   else if(document.getElementById('compareOffer').classList.contains('hidden')){
@@ -2288,9 +2291,12 @@ function carPerks(){
   return perks;
 }
 function renderSignupPerks(){
-  // Headline speaks to someone shopping for this car; what's hidden is listed under it
+  // Most visitors aren't buying (they come from videos), so the headline only asks
+  // "Buying this?" of people who said they're shopping (renderIntent). What's in it is listed under it.
   const name=currentVehicle?vehicleName(currentVehicle):'this car';
-  document.getElementById('spHead').textContent=`Buying this ${name}? See what to check first`;
+  document.getElementById('spHead').textContent=store.get('gmc_intent')==='shopping'
+    ? `Buying this ${name}? See what to check first`
+    : `See the full report on the ${name}`;
   document.getElementById('spPerks').innerHTML=carPerks().map(t=>`<li>${esc(t)}</li>`).join('');
 }
 function dismissSignupPrompt(byUser){
