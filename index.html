@@ -1511,7 +1511,7 @@
                     </div>
                     <div class="lp-result-actions" id="hg-actions">
                         <a class="lp-btn lp-btn-dark" id="hg-full" href="/phone.html?year=2014&make=ford&model=focus&src=home_hero">Full report →</a>
-                        <span class="lp-free-note">No account needed. Then 5 for $1.99.</span>
+                        <span class="lp-free-note">No account needed. Then from $6.99.</span>
                         <button type="button" class="lp-btn lp-btn-ghost-dark" id="hg-share">Share</button>
                     </div>
                     <a class="lp-rate-link" id="hg-rate" href="/phone.html?rate=1&year=2014&make=ford&model=focus&src=home_hero">Own one? Rate it and get a free full report →</a>
@@ -1742,55 +1742,32 @@
                 </div>
             </div>
 
-            <div class="lp-plans" data-reveal-children>
+            <!-- Prices from Dec 24 2026 (same as phone.html). The old bundles still work on the server. -->
+            <div class="lp-plans" data-reveal-children style="grid-template-columns:repeat(2,1fr);max-width:720px;margin-left:auto;margin-right:auto">
                 <div class="lp-plan">
-                    <div class="lp-plan-name">Basic</div>
-                    <div class="lp-plan-price"><span>$</span>1.99</div>
-                    <div class="lp-plan-desc">5 premium reports</div>
+                    <div class="lp-plan-name">One Car</div>
+                    <div class="lp-plan-price"><span>$</span>6.99</div>
+                    <div class="lp-plan-desc">1 premium report</div>
                     <ul>
-                        <li>Full problem breakdown</li>
+                        <li>Every problem owners report</li>
                         <li>Deal score &amp; miles remaining</li>
                         <li>Safety &amp; recall data</li>
-                        <li>Credits never expire</li>
+                        <li>Never expires</li>
                     </ul>
-                    <button class="lp-btn lp-btn-outline purchase-btn" data-bundle="starter" onclick="purchaseBundle('starter')">Buy Basic</button>
+                    <button class="lp-btn lp-btn-outline purchase-btn" data-bundle="listing" onclick="purchaseBundle('listing')">Unlock One Car</button>
                 </div>
                 <div class="lp-plan lp-plan-pop">
-                    <div class="lp-plan-badge">Most popular</div>
-                    <div class="lp-plan-name">Value Pack</div>
-                    <div class="lp-plan-price"><span>$</span>4.99</div>
-                    <div class="lp-plan-desc">15 premium reports</div>
-                    <ul>
-                        <li>3× the reports of Basic</li>
-                        <li>Everything in Basic</li>
-                        <li>Compare 15 listings</li>
-                        <li>Credits never expire</li>
-                    </ul>
-                    <button class="lp-btn lp-btn-primary purchase-btn" data-bundle="value" onclick="purchaseBundle('value')">Buy Value Pack</button>
-                </div>
-                <div class="lp-plan">
-                    <div class="lp-plan-name">Weekend</div>
+                    <div class="lp-plan-badge">Best for shopping</div>
+                    <div class="lp-plan-name">30-Day Pass</div>
                     <div class="lp-plan-price"><span>$</span>14.99</div>
-                    <div class="lp-plan-desc">Unlimited for 48 hours</div>
+                    <div class="lp-plan-desc">Unlimited for 30 days</div>
                     <ul>
                         <li>Unlimited premium reports</li>
-                        <li>Perfect for a day at the lots</li>
+                        <li>Compare every car you look at</li>
                         <li>Starts instantly</li>
-                        <li>All premium features</li>
+                        <li>One payment, doesn't renew</li>
                     </ul>
-                    <button class="lp-btn lp-btn-outline purchase-btn" data-bundle="weekend" onclick="purchaseBundle('weekend')">Start Weekend</button>
-                </div>
-                <div class="lp-plan">
-                    <div class="lp-plan-name">Two Weeks</div>
-                    <div class="lp-plan-price"><span>$</span>29.99</div>
-                    <div class="lp-plan-desc">Unlimited for 14 days</div>
-                    <ul>
-                        <li>Unlimited premium reports</li>
-                        <li>For serious car shopping</li>
-                        <li>Starts instantly</li>
-                        <li>All premium features</li>
-                    </ul>
-                    <button class="lp-btn lp-btn-outline purchase-btn" data-bundle="extended" onclick="purchaseBundle('extended')">Start Two Weeks</button>
+                    <button class="lp-btn lp-btn-primary purchase-btn" data-bundle="pass30" onclick="purchaseBundle('pass30')">Start 30-Day Pass</button>
                 </div>
             </div>
 
@@ -1811,7 +1788,7 @@
             <div class="lp-faq">
                 <details data-reveal>
                     <summary>Is it really free?</summary>
-                    <p>Yes. Looking up any car is free with no account. Models we've graded show engine, transmission and overall grades, plus the #1 problem owners report. Other cars show their NHTSA recall and complaint counts until we've graded them. For graded models, the premium report (from $1.99) adds every reported problem with what to check, a deal score, miles remaining and full recall data.</p>
+                    <p>Yes. Looking up any car is free with no account. Models we've graded show engine, transmission and overall grades, plus the #1 problem owners report. Other cars show their NHTSA recall and complaint counts until we've graded them. For graded models, the premium report (your first one free, then from $6.99) adds every reported problem with what to check, a deal score, miles remaining and full recall data.</p>
                 </details>
                 <details data-reveal>
                     <summary>Where does the data come from?</summary>
@@ -2162,6 +2139,8 @@
             value:    { item_id: 'value',    item_name: '15 Report Credits', price: 4.99 },
             weekend:  { item_id: 'weekend',  item_name: '48-Hour Unlimited', price: 14.99 },
             extended: { item_id: 'extended', item_name: '2-Week Unlimited',  price: 29.99 },
+            listing:  { item_id: 'listing',  item_name: 'Listing Check',     price: 6.99 },
+            pass30:   { item_id: 'pass30',   item_name: '30-Day Pass',       price: 14.99 },
         };
         const planParams = (id) => { const p = PLANS[id]; return p ? { currency: 'USD', value: p.price, items: [{ ...p, quantity: 1 }] } : {}; };
 
