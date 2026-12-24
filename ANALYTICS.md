@@ -85,8 +85,8 @@ noindex shared-report page `/r/` is not instrumented.
 | Event | Means |
 |---|---|
 | `page_view` | Automatic from Firebase Analytics. Filter by page path starting `/reliability/` |
-| `reliability_grade_seen` | A model page loaded showing its overall grade. Params `make`, `model`, `grade`. Not hub pages. Fires on load, not on scroll |
-| `seo_cta_click` | A click or form submit that leads into the app (`/phone.html` links, the year picker). Params `src` (`seo_nav`, `seo_foot`, `seo_page`, `seo_year`, `seo_issues`, `seo_rate`), `page_type` (`model` or `hub`), and `make`, `model` on model pages. An attempt to enter the app, not a signup |
+| `reliability_grade_seen` | A model or model-year page loaded showing its overall grade. Params `make`, `model`, `grade`. Not hub pages. Fires on load, not on scroll |
+| `seo_cta_click` | A click or form submit that leads into the app (`/phone.html` links, the model page's year picker, the year page's mileage form). Params `src` (`seo_nav`, `seo_foot`, `seo_page`, `seo_year`, `seo_issues`, `seo_rate`, `seo_ypage`, `seo_ypage_risk`), `page_type` (`model`, `year` or `hub`; year pages reported `model` before 2026-12-24), `make`, `model` on model and year pages, and `has_mileage` (`yes`/`no`, year page form only; the mileage itself is never sent, and phone.html drops `miles` from the address before Analytics starts). An attempt to enter the app, not a signup |
 
 Removed: `signup_completed` (it was always a second copy of `sign_up`; both fired on the same line).
 Renamed: `signup_submitted` -> `auth_attempt`. Old rows keep their old names in BigQuery.

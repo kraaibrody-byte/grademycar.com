@@ -545,7 +545,14 @@ function yearPage(car, x, cars) {
   <section class="card cta">
     <h2>Looking at a ${esc(name)}?</h2>
     <p>Enter its mileage to see where it falls against the miles owners report problems, what to ask the seller, a deal score and estimated miles remaining. Your first full report is free.</p>
-    <a class="btn" href="${app}&src=seo_ypage">Check this ${esc(car.modelName)}</a>
+    <form class="picker" action="/phone.html" method="get">
+      <input type="hidden" name="year" value="${y}">
+      <input type="hidden" name="make" value="${esc(car.make)}">
+      <input type="hidden" name="model" value="${esc(car.model)}">
+      <input type="hidden" name="src" value="seo_ypage">
+      <label>Mileage (optional) <input type="number" name="miles" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 85000"></label>
+      <button type="submit">Check this ${esc(car.modelName)}</button>
+    </form>
     <p class="note">On a computer? The free <a href="${STORE}" rel="noopener">Chrome extension</a> adds the grade to listings on CarGurus, AutoTrader, Cars.com, CarMax and Edmunds.</p>
   </section>
   </div>
