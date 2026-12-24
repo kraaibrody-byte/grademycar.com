@@ -1082,7 +1082,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.20';
+const APP_VERSION='2026.12.24';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1102,6 +1102,15 @@ const APP_VERSION='2026.12.20';
     u.searchParams.set('v',latest);
     location.replace(u.toString());
   }catch(e){}
+})();
+// Mileage typed on a /reliability/ year page (phone.html?...&miles=85000). Take it out of
+// the address before Analytics starts, so page_view never carries it.
+const LINK_MILES=(function(){
+  const u=new URL(location.href), raw=u.searchParams.get('miles');
+  if(raw===null) return '';
+  u.searchParams.delete('miles');
+  history.replaceState(history.state,'',u.pathname+u.search+u.hash);
+  return /^\d{1,7}$/.test(raw) && +raw>0 && +raw<=1000000 ? String(+raw) : '';
 })();
 // No analytics at all from local testing (test sign-ups on localhost were inflating
 // sign_up) or from a browser flagged with ?gmc_test=1. Those events go to the console.
@@ -3820,6 +3829,7 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
 })();
 // Car links from share cards and the /reliability pages:
 // phone.html?year=2018&make=honda&model=accord&src=share opens straight to that grade
+// (&miles=85000 also fills in the report's mileage box, see LINK_MILES)
 (async function handleCarLink(){
   const q=new URLSearchParams(location.search);
   const year=q.get('year'), make=q.get('make'), model=q.get('model');
@@ -3838,6 +3848,7 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
     setTimeout(()=>done(false),3000);
   });
   await checkGrade();
+  if(LINK_MILES) document.getElementById('premMileage').value=LINK_MILES; // checkGrade clears the box
   if(authKnown && currentResult?.grade && guestFreeAvailable()) goToGuestReport('home_hero');
   startHandoffCheckout(q.get('buy'));
 })();
