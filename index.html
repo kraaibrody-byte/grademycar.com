@@ -2445,16 +2445,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 });
-            // Set up purchase button event listeners
-            document.querySelectorAll('[data-bundle]').forEach(button => {
-                button.setAttribute('data-original-text', button.innerHTML);
-                
-                button.addEventListener('click', function() {
-                    const bundleType = this.getAttribute('data-bundle');
-                    window.purchaseBundle(bundleType);
-                });
-            });
-
             // Check for successful purchase on page load
             const urlParams = new URLSearchParams(window.location.search);
             if (urlParams.get('purchase') === 'success') {
