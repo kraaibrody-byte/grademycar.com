@@ -443,14 +443,15 @@ select.prem-input{-webkit-appearance:none;appearance:none}
      (owner ratings below them), then the report. order keeps the source untouched. */
   .res-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;padding:20px max(24px,calc((100% - var(--w))/2)) 0}
   .res-body>.example-banner,.res-body>.res-card:not(#premiumUnlockSection),#notFoundCard,#packCard,#premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{grid-column:1/-1}
-  #ownerCard,#notFoundCard{order:1}
+  #notFoundCard{order:1}
+  #ownerCard{order:2;grid-column:1/-1}
   #carWatchCard{order:2;grid-column:1/-1}
   #intentCard{order:1;grid-column:1/-1}
   #premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{order:2}
   .res-body:not(:has(#signupPrompt.hidden)) #ownerCard{grid-column:1/-1}
-  .res-body:has(#signupPrompt.hidden):has(#ownerCard.hidden) #premiumUnlockSection{grid-column:1/-1}
-  .res-body:has(#signupPrompt.hidden):has(#ownerCard.hidden) .prem-inputs{flex-direction:row}
-  .res-body:has(#signupPrompt.hidden):has(#ownerCard.hidden) .prem-inputs>div{flex:1}
+  .res-body:has(#signupPrompt.hidden) #premiumUnlockSection{grid-column:1/-1}
+  .res-body:has(#signupPrompt.hidden) .prem-inputs{flex-direction:row}
+  .res-body:has(#signupPrompt.hidden) .prem-inputs>div{flex:1}
   .gc{width:84px;height:84px;font-size:28px}
   #premiumResults:not(.hidden){display:grid!important;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   #ownerReports{order:0}
@@ -780,11 +781,11 @@ select.prem-input{-webkit-appearance:none;appearance:none}
               <p id="spNote">No password. We email you a link, and this car is saved to your account.</p>
               <div class="sp-row">
                 <input id="spEmail" name="email" type="email" inputmode="email" placeholder="you@email.com" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Email" onfocus="trackFieldFocus('card_email')" onkeydown="if(event.key==='Enter')signupPromptSubmit()">
-                <button class="vin-btn" id="spBtn" onclick="signupPromptSubmit()">Get it free</button>
+                <button class="vin-btn" id="spBtn" onclick="signupPromptSubmit()">Save it</button>
               </div>
               <div class="sp-row sp-pw hidden" id="spPwRow">
                 <input id="spPassword" name="password" type="password" placeholder="Choose a password" autocomplete="new-password" enterkeyhint="go" aria-label="Password" onfocus="trackFieldFocus('card_password')" onkeydown="if(event.key==='Enter')signupPromptSubmit()">
-                <button class="vin-btn" id="spPwBtn" onclick="signupPromptSubmit()">Get it free</button>
+                <button class="vin-btn" id="spPwBtn" onclick="signupPromptSubmit()">Save it</button>
               </div>
               <div class="sp-err" id="spErr"></div>
               <span class="sp-more" onclick="signupPromptMore()">Other ways to sign up</span>
@@ -795,9 +796,6 @@ select.prem-input{-webkit-appearance:none;appearance:none}
 
           <!-- One-question survey, Dec 2026: are visitors shopping, curious or owners? (renderIntent) -->
           <div class="owner-card intent-card hidden" id="intentCard"></div>
-
-          <!-- Owner ratings for this model year, and the invite to add one (renderOwnerCard) -->
-          <div class="owner-card hidden" id="ownerCard"></div>
 
           <!-- The Before You Buy Pack, once it's paid for (renderPack) -->
           <div class="pack-card hidden" id="packCard"></div>
@@ -910,6 +908,10 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             </div>
 
           </div><!-- /premiumResults -->
+
+          <!-- Owner ratings for this model year, and the invite to add one (renderOwnerCard).
+               Below the report since Dec 2026, so the rating ask never sits beside the paid unlock -->
+          <div class="owner-card hidden" id="ownerCard"></div>
 
           <!-- Car Watch demand test, Dec 2026: a waitlist for a paid owner subscription that doesn't exist yet (renderCarWatch).
                Below the report, so it never pushes the paid unlock down -->
@@ -1086,7 +1088,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.24.2';
+const APP_VERSION='2026.12.26.1';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -2104,7 +2106,9 @@ const GUEST_KEY='gmc_guest_report';
 const FREE_PREVIEW=true;
 let previewMode=false;
 // One free report per browser: an account made after the guest report was used starts at 0 credits
-function signupCredit(){ return store.get(GUEST_KEY)?0:1; }
+// No free report for signing up (Dec 26 2026): it gave away the $6.99 unlock for an email.
+// Accounts still save cars. Was: store.get(GUEST_KEY)?0:1. Revisit after the lock test.
+function signupCredit(){ return 0; }
 function guestCarKey(v){ return v?`${v.year}|${v.make}|${v.model}`.toLowerCase():''; }
 function guestFreeAvailable(){
   if(currentUser) return false;
@@ -2142,7 +2146,9 @@ function setGuestMode(guest){
   document.getElementById('spGuestBtn').classList.toggle('hidden',!guest);
   document.getElementById('spAuth').classList.toggle('hidden',guest);
   document.getElementById('signupPrompt').classList.toggle('free-teaser',guest);
-  document.getElementById('spSub').textContent=guest?'Free. No account, no card.':'Free with an account. No card needed.';
+  document.getElementById('spSub').textContent=guest?'Free. No account, no card.'
+    :signupCredit()===0&&!currentUser?`Keep the cars you grade in one place. Full report from ${PAYWALL_PRICE}.`
+    :'Free with an account. No card needed.';
 }
 // The card moves under the report after a guest unlock; this puts it back on the next grade
 let spAnchor=null;
@@ -2340,11 +2346,11 @@ function renderSignupPerks(){
   // Most visitors aren't buying (they come from videos), so the headline only asks
   // "Buying this?" of people who said they're shopping (renderIntent). What's in it is listed under it.
   const name=currentVehicle?vehicleName(currentVehicle):'this car';
-  document.getElementById('spHead').textContent=store.get('gmc_intent')==='shopping'
-    ? `Buying this ${name}? See what to check first`
-    : `See the ${FREE_PREVIEW&&!currentUser&&guestFreeAvailable()?'':'full '}report on the ${name}`;
   // Before the free report, list what the free preview shows, not the locked parts
   const free=FREE_PREVIEW && !currentUser && guestFreeAvailable() && !guestPaid();
+  document.getElementById('spHead').textContent=store.get('gmc_intent')==='shopping'
+    ? `Buying this ${name}? See what to check first`
+    : `See the ${free?'':'full '}report on the ${name}`;
   document.getElementById('spPerks').innerHTML=(free?previewPerks():carPerks()).map(t=>`<li>${esc(t)}</li>`).join('');
 }
 function dismissSignupPrompt(byUser){
@@ -3353,7 +3359,10 @@ async function renderOwnerCard(){
   const n=st?.n||0;
   const mine=myOwnerReports[ownerKey(v.year,v.make.toLowerCase(),v.model.toLowerCase())];
   const btn=`<button class="owner-btn" onclick="openRate(currentVehicle,'results_card')">${mine?'Update your rating':'Own one? Rate it'}</button>`;
-  const reward=(!currentUser||!ownerCredited)&&!v.rating?.ungraded?' and get a free full report':'';
+  // The card asks everyone (owner data matters) but no longer advertises the free-report reward:
+  // shoppers read "rate it, get a free full report" as a way around the $6.99 unlock. The reward
+  // is still explained inside the rating form (openRate) and still granted after a rating.
+  const reward=' to help other buyers see how it holds up';
   if(n>=OWNER_MIN){
     const pct=x=>Math.round(100*x/n)+'%';
     const probs=Object.entries(st.p||{}).sort((a,b)=>b[1]-a[1]).slice(0,3)
