@@ -1468,7 +1468,7 @@
             <div class="lp-hero-copy">
                 <div class="lp-eyebrow"><span class="lp-dot"></span>Built on 904,000+ owner complaints filed with NHTSA</div>
                 <h1>Know if a used car is a <span class="lp-lemon">lemon</span> before you buy it.</h1>
-                <p class="lp-sub">Pick any year, make and model. Get an A–F reliability grade for that exact model year, plus the problem owners report most. Free, no sign-up.</p>
+                <p class="lp-sub">Pick any year, make and model. Get an A–F reliability grade for that exact model year, plus the problem owners report most. Free preview, no sign-up.</p>
                 <ul class="lp-facts">
                     <li><b>162</b> popular models</li>
                     <li><b>2,799</b> model years graded</li>
@@ -1514,7 +1514,7 @@
                         <span class="lp-free-note">No account needed. Then from $6.99.</span>
                         <button type="button" class="lp-btn lp-btn-ghost-dark" id="hg-share">Share</button>
                     </div>
-                    <a class="lp-rate-link" id="hg-rate" href="/phone.html?rate=1&year=2014&make=ford&model=focus&src=home_hero">Own one? Rate it and get a free full report →</a>
+                    <a class="lp-rate-link" id="hg-rate" href="/phone.html?rate=1&year=2014&make=ford&model=focus&src=home_hero">Own one? Rate it to help other buyers →</a>
                     <p class="lp-result-note" id="hg-note">From 2,658 owner complaints filed with NHTSA for the 2014 model year.</p>
                 </div>
             </div>
@@ -3393,7 +3393,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                     ${gradeNote ? `<p class="lookup-subtitle" style="font-size: 0.8rem; margin: -0.25rem 0 1rem;">${gradeNote}</p>` : ''}
                     ${rating.overall ? '<button type="button" class="share-grade-btn" id="share-grade-btn"><span aria-hidden="true">↗</span> Share this grade</button>' : ''}
-                    <a class="rate-own-link" href="/phone.html?${new URLSearchParams({ rate: 1, year, make, model, src: 'dashboard' })}" target="_blank" rel="noopener">Own one? Rate it and get a free full report →</a>
+                    <a class="rate-own-link" href="/phone.html?${new URLSearchParams({ rate: 1, year, make, model, src: 'dashboard' })}" target="_blank" rel="noopener">Own one? Rate it to help other buyers →</a>
 
                     <div class="premium-unlock">
                         <div class="premium-unlock-header">

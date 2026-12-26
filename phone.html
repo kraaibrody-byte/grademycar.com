@@ -439,20 +439,33 @@ select.prem-input{-webkit-appearance:none;appearance:none}
   .page{max-width:calc(var(--w) + 48px);margin:0 auto;padding:24px}
   #saved .segment{margin-left:max(24px,calc((100% - var(--w))/2));margin-right:max(24px,calc((100% - var(--w))/2))}
   .pop-row{margin:0 0 14px;padding:0;flex-wrap:wrap}
-  /* Results: the grade on top, then the free-report signup beside the unlock form
-     (owner ratings below them), then the report. order keeps the source untouched. */
-  .res-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;padding:20px max(24px,calc((100% - var(--w))/2)) 0}
-  .res-body>.example-banner,.res-body>.res-card:not(#premiumUnlockSection),#notFoundCard,#packCard,#premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{grid-column:1/-1}
+  /* Results (Dec 26 2026): the grade and the report on the left, the unlock box on the right,
+     staying in view while scrolling. The left side is 6 columns so the owner and car-watch
+     cards at the bottom can sit side by side. Margins instead of row gaps, so the unlock box's
+     long row span adds no empty space. order keeps the source untouched. */
+  .res-body{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) 340px;column-gap:24px;row-gap:0;align-items:start;padding:20px max(24px,calc((100% - var(--w))/2)) 0}
+  .res-body>*{grid-column:1/7;margin-top:0;margin-bottom:16px}
+  .res-body>#premiumUnlockSection{grid-column:7;grid-row:1/span 40;position:sticky;top:16px;align-self:start}
+  /* Once the report is open the unlock box hides, and the report takes the full width */
+  .res-body:has(>#premiumUnlockSection.hidden){grid-template-columns:repeat(6,minmax(0,1fr))}
+  /* The free-report card only points at the unlock box beside it: one button on desktop */
+  .res-body>#signupPrompt.free-teaser:not(.guest-save){display:none}
   #notFoundCard{order:1}
-  #ownerCard{order:2;grid-column:1/-1}
-  #carWatchCard{order:2;grid-column:1/-1}
-  #intentCard{order:1;grid-column:1/-1}
-  #premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{order:2}
-  .res-body:not(:has(#signupPrompt.hidden)) #ownerCard{grid-column:1/-1}
-  .res-body:has(#signupPrompt.hidden) #premiumUnlockSection{grid-column:1/-1}
-  .res-body:has(#signupPrompt.hidden) .prem-inputs{flex-direction:row}
-  .res-body:has(#signupPrompt.hidden) .prem-inputs>div{flex:1}
-  .gc{width:84px;height:84px;font-size:28px}
+  #premiumLoading,#premiumResults,#signupPrompt.guest-save{order:2}
+  /* The extras after the report: the survey across, owner rating and car watch side by side */
+  .res-body>#intentCard{order:3}
+  .res-body>#ownerCard,.res-body>#carWatchCard{order:3;grid-column:auto/span 3}
+  .res-body:has(#ownerCard.hidden)>#carWatchCard,.res-body:has(#carWatchCard.hidden)>#ownerCard{grid-column:1/7}
+  .res-body>.disclaimer,.res-body>div:last-child{order:4}
+  .gc{width:112px;height:112px;font-size:38px}
+  .gc-label{font-size:13px;margin-bottom:8px}
+  /* Start screen: the lookup on the left, the sample report on the right */
+  #home{--w:1040px}
+  #home .page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);column-gap:48px;align-items:start}
+  #home .page>*{grid-column:1}
+  #home .page>#sampleCard{grid-column:2;grid-row:1/span 6;margin-top:8px}
+  #home .page>#installCard,#home .page>#recentCard,#home .page>.legal{grid-column:1/-1}
+  .home-h1{font-size:46px;line-height:1.06;letter-spacing:-1.5px}
   #premiumResults:not(.hidden){display:grid!important;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   #ownerReports{order:0}
   #addDetails{grid-column:1/-1}
