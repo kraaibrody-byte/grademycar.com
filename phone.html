@@ -1101,13 +1101,16 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.26.1';
+const APP_VERSION='2026.12.26.4';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
 // The ?v= query makes it a URL the old cache has never seen; the check against it
 // stops a reload loop if the server is still serving the old file.
 (async function checkForUpdate(){
+  // The address as opened: the car, rate and sign-in link handlers below clear the query
+  // from the address bar while the version fetch is in flight, and the reload must keep it
+  const openedHref=location.href;
   // Not while finishing an emailed sign-in link: completeSignInLink strips the one-time
   // code from the address bar, so a reload here would land signed out with the link used up.
   if(new URLSearchParams(location.search).has('oobCode')) return;
@@ -1116,7 +1119,7 @@ const APP_VERSION='2026.12.26.1';
     if(!r.ok) return;
     const latest=String((await r.json()).version||'');
     if(!latest||latest===APP_VERSION) return;
-    const u=new URL(location.href);
+    const u=new URL(openedHref);
     if(u.searchParams.get('v')===latest) return;
     u.searchParams.set('v',latest);
     location.replace(u.toString());
