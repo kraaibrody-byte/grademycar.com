@@ -456,7 +456,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
   #premiumResults:not(.hidden){display:grid!important;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   #ownerReports{order:0}
   #addDetails{grid-column:1/-1}
-  #premiumResults>.risk-card,#premiumResults>.est-note,#premiumResults>.nhtsa-card{grid-column:1/-1}
+  #premiumResults>.risk-card,#premiumResults>.est-note,#premiumResults>.nhtsa-card,#premiumResults>.report-lock{grid-column:1/-1}
   #premiumResults:has(#issuesSection.hidden) #ownerReports,#premiumResults:has(#ownerReports.hidden) #issuesSection{grid-column:1/-1}
   .res-body>div:last-child{display:flex;gap:12px;max-width:560px;width:100%;justify-self:center}
   .res-body>div:last-child>button{flex:1;margin-bottom:0}
@@ -2931,7 +2931,10 @@ async function unlockPremium(stayAtTop=false){
       spend=res.data||{};
     }catch(err){
       console.error('[GMC] useReportCredit error:',err);
-      if(err.code==='functions/failed-precondition'){ userCredits=0; openNoCredits(); track('out_of_credits'); }
+      // The free credit for rating your car can't unlock a car you rated: keep the count (it
+      // still works on any other car) and say so, with the buy options
+      if(err.code==='functions/failed-precondition' && err.details?.reason==='reward-own-car'){ openNoCredits('reward-own-car'); track('reward_own_car_blocked',{make,model,year:String(year)}); }
+      else if(err.code==='functions/failed-precondition'){ userCredits=0; openNoCredits(); track('out_of_credits'); }
       else if(err.code==='functions/unauthenticated'){ toast('Please sign in again'); openAccount('signin','unlock'); }
       else toast('Could not verify credits. Please try again.');
       return;
@@ -3678,10 +3681,14 @@ var buyReturnTo='home';
 // paywall_view = a price was put in front of the user (buy screen, out-of-credits
 // modal, priced Unlock button). select_plan = they tapped one.
 function showIabPayNotes(){ document.querySelectorAll('.iab-pay-note').forEach(n=>n.classList.toggle('hidden',!IN_APP)); }
-function openNoCredits(){
+function openNoCredits(reason){
   const v=currentVehicle;
   const name=v?vehicleName({year:v.year,make:v.make,model:v.model}):'this car';
-  document.getElementById('noCreditsBody').textContent=`Unlock the ${name} and 4 more cars for ${PAYWALL_PRICE}. Credits never expire.`;
+  const ownCar=reason==='reward-own-car';
+  document.getElementById('noCreditsTitle').textContent=ownCar?'Your free report is for another car':'Unlock this report';
+  document.getElementById('noCreditsBody').textContent=ownCar
+    ?`Thanks for rating your car! Your free report works on any car you didn't rate. Unlock the ${name} for ${PAYWALL_PRICE}, or get 30 days of unlimited reports for ${PASS_PRICE}.`
+    :`Unlock the ${name}'s full report for ${PAYWALL_PRICE}. Checking a few cars? Get 30 days of unlimited reports for ${PASS_PRICE}.`;
   showIabPayNotes();
   document.getElementById('noCreditsModal').classList.remove('hidden');
   track('paywall_view',{source:'out_of_credits'});

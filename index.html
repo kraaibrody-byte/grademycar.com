@@ -3029,6 +3029,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 };
             } catch (error) {
                 console.error('Error spending credit:', error);
+                if (error.code === 'functions/failed-precondition' && error.details && error.details.reason === 'reward-own-car') {
+                    return { success: false, reason: 'reward-own-car' };
+                }
                 if (error.code === 'functions/failed-precondition') {
                     return { success: false, reason: 'insufficient-credits' };
                 }
@@ -3461,7 +3464,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     if (!spendResult.success) {
                         premiumBtn.disabled = false;
-                        if (spendResult.reason === 'insufficient-credits') {
+                        if (spendResult.reason === 'reward-own-car') {
+                            premiumStatus.innerHTML = '<p class="premium-need-credits">Thanks for rating your car! Your free report works on any car you didn\'t rate. <a href="#pricing" onclick="document.getElementById(\'user-dashboard\').style.display=\'none\'">Unlock this one for $6.99</a>.</p>';
+                        } else if (spendResult.reason === 'insufficient-credits') {
                             premiumStatus.innerHTML = '<p class="premium-need-credits">You\'re out of credits. <a href="#pricing" onclick="document.getElementById(\'user-dashboard\').style.display=\'none\'">Buy more credits</a> to unlock this report.</p>';
                         } else {
                             premiumStatus.innerHTML = '<p class="premium-error">Something went wrong. Please try again.</p>';
