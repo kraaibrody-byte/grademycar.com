@@ -163,8 +163,35 @@ const PHASE1 = new Set([
     'subaru/outback', 'subaru/forester', 'mazda/cx-5', 'volkswagen/jetta',
 ]);
 const YEAR_PAGES = { from: 2008, to: 2022, models: null };
-const hasYearPage = (car, x) => !!x && !x.l && x.y >= YEAR_PAGES.from && x.y <= YEAR_PAGES.to
-  && (!YEAR_PAGES.models || YEAR_PAGES.models.has(`${car.make}/${car.model}`));
+// Growth beyond YEAR_PAGES (owner, 2026-12-25: as much content as possible, ordered by search demand).
+// These models also get year pages for YEAR_GROWTH.years, but only years with a real grade: never "limited
+// data", never fewer than minComplaints. Models are in demand order (most popular first, then most NHTSA
+// complaints); the weekly SEO run appends the next models, about 500 new pages a run.
+const YEAR_GROWTH = {
+  years: [2023, 2024, 2007, 2006, 2005, 2004, 2003, 2002, 2001, 2000],
+  minComplaints: 8,
+  models: new Set([
+    'toyota/camry', 'honda/civic', 'honda/cr-v', 'toyota/rav4', 'ford/f-150', 'chevrolet/silverado',
+    'honda/accord', 'toyota/corolla', 'nissan/altima', 'chevrolet/equinox', 'ford/explorer', 'ford/escape',
+    'nissan/rogue', 'toyota/tacoma', 'jeep/wrangler', 'jeep/grand cherokee', 'toyota/highlander', 'gmc/sierra',
+    'dodge/ram', 'honda/pilot', 'toyota/tundra', 'toyota/4runner', 'jeep/cherokee', 'hyundai/elantra',
+    'hyundai/sonata', 'kia/sorento', 'kia/sportage', 'hyundai/tucson', 'subaru/outback', 'subaru/forester',
+    'chevrolet/malibu', 'ford/fusion', 'honda/odyssey', 'toyota/sienna', 'chevrolet/tahoe', 'ford/edge',
+    'nissan/sentra', 'mazda/cx-5', 'toyota/prius', 'chevrolet/traverse', 'ford/focus', 'chrysler/town & country',
+    'dodge/durango', 'dodge/grand caravan', 'bmw/3 series', 'volkswagen/jetta', 'hyundai/santa fe', 'jeep/liberty',
+    'ford/taurus', 'gmc/yukon', 'kia/optima', 'ford/mustang', 'chevrolet/impala', 'ford/expedition',
+    'volkswagen/passat', 'mercedes-benz/c-class', 'chrysler/300', 'nissan/pathfinder', 'nissan/murano', 'dodge/charger',
+    'chevrolet/suburban', 'kia/soul', 'gmc/acadia', 'nissan/maxima', 'mercedes-benz/e-class', 'ford/ranger',
+    'chrysler/pacifica', 'tesla/model 3', 'chevrolet/corvette', 'jeep/compass', 'bmw/5 series', 'tesla/model y',
+    'bmw/x5', 'chevrolet/colorado', 'nissan/versa', 'tesla/model s', 'cadillac/srx',
+  ]),
+};
+const hasYearPage = (car, x) => {
+  if (!x || x.l) return false;
+  const key = `${car.make}/${car.model}`;
+  if (x.y >= YEAR_PAGES.from && x.y <= YEAR_PAGES.to) return !YEAR_PAGES.models || YEAR_PAGES.models.has(key);
+  return YEAR_GROWTH.years.includes(x.y) && (x.n || 0) >= YEAR_GROWTH.minComplaints && YEAR_GROWTH.models.has(key);
+};
 const yearUrl = (car, y) => `/reliability/${car.slug}/${y}/`;
 
 const SCORE = { 'A+': 97, 'A': 93, 'A-': 88, 'B+': 83, 'B': 78, 'B-': 73, 'C+': 68, 'C': 63, 'C-': 58, 'D+': 53, 'D': 48, 'D-': 43, 'F': 30 };
