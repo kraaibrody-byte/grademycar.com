@@ -205,7 +205,7 @@
                 document.getElementById('bundle-name').textContent = d.description;
                 if (d.credits) {
                     const c = parseInt(d.credits, 10);
-                    document.getElementById('bundle-credits').textContent = c > 0 ? `${c} credits` : 'Unlimited Access';
+                    document.getElementById('bundle-credits').textContent = c > 0 ? `${c} credit${c === 1 ? '' : 's'}` : 'Unlimited Access';
                 }
             });
         } else {

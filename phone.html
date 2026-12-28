@@ -119,6 +119,13 @@ h1{font-size:32px;line-height:1.05;margin:8px 0 9px;letter-spacing:-1.5px;color:
 .prem-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .credit-badge{background:#374151;color:#fff;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;letter-spacing:.02em}
 .prem-desc{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:14px}
+.locked-prev{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+.locked-prev li{display:flex;gap:9px;align-items:flex-start;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:11px;padding:9px 11px;font-size:12.5px;line-height:1.4;color:#334155}
+.locked-prev li::before{content:"🔒";font-size:12px;line-height:1.4;flex:none}
+.locked-prev .lp-head{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748B;background:none;border:0;padding:0 0 2px}
+.locked-prev .lp-head::before{content:none}
+.report-lock .rl-head{display:block;font-size:15px;margin-bottom:10px}
+.pass-alt{display:block;text-align:center;font-size:12.5px;font-weight:600;color:var(--blue);margin-top:9px;cursor:pointer}
 .prem-inputs{display:flex;flex-direction:column;gap:10px}
 .prem-field-label{font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:600}
 .prem-input{width:100%;height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px;font-weight:650;outline:none;color:var(--ink);background:#fff}
@@ -432,23 +439,37 @@ select.prem-input{-webkit-appearance:none;appearance:none}
   .page{max-width:calc(var(--w) + 48px);margin:0 auto;padding:24px}
   #saved .segment{margin-left:max(24px,calc((100% - var(--w))/2));margin-right:max(24px,calc((100% - var(--w))/2))}
   .pop-row{margin:0 0 14px;padding:0;flex-wrap:wrap}
-  /* Results: the grade on top, then the free-report signup beside the unlock form
-     (owner ratings below them), then the report. order keeps the source untouched. */
-  .res-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;padding:20px max(24px,calc((100% - var(--w))/2)) 0}
-  .res-body>.example-banner,.res-body>.res-card:not(#premiumUnlockSection),#notFoundCard,#packCard,#premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{grid-column:1/-1}
-  #ownerCard,#notFoundCard{order:1}
-  #carWatchCard{order:2;grid-column:1/-1}
-  #intentCard{order:1;grid-column:1/-1}
-  #premiumLoading,#premiumResults,.res-body>.disclaimer,.res-body>div:last-child{order:2}
-  .res-body:not(:has(#signupPrompt.hidden)) #ownerCard{grid-column:1/-1}
-  .res-body:has(#signupPrompt.hidden):has(#ownerCard.hidden) #premiumUnlockSection{grid-column:1/-1}
-  .res-body:has(#signupPrompt.hidden):has(#ownerCard.hidden) .prem-inputs{flex-direction:row}
-  .res-body:has(#signupPrompt.hidden):has(#ownerCard.hidden) .prem-inputs>div{flex:1}
-  .gc{width:84px;height:84px;font-size:28px}
+  /* Results (Dec 26 2026): the grade and the report on the left, the unlock box on the right,
+     staying in view while scrolling. The left side is 6 columns so the owner and car-watch
+     cards at the bottom can sit side by side. Margins instead of row gaps, so the unlock box's
+     long row span adds no empty space. order keeps the source untouched. */
+  .res-body{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) 340px;column-gap:24px;row-gap:0;align-items:start;padding:20px max(24px,calc((100% - var(--w))/2)) 0}
+  .res-body>*{grid-column:1/7;margin-top:0;margin-bottom:16px}
+  .res-body>#premiumUnlockSection{grid-column:7;grid-row:1/span 40;position:sticky;top:16px;align-self:start}
+  /* Once the report is open the unlock box hides, and the report takes the full width */
+  .res-body:has(>#premiumUnlockSection.hidden){grid-template-columns:repeat(6,minmax(0,1fr))}
+  /* The free-report card only points at the unlock box beside it: one button on desktop */
+  .res-body>#signupPrompt.free-teaser:not(.guest-save){display:none}
+  #notFoundCard{order:1}
+  #premiumLoading,#premiumResults,#signupPrompt.guest-save{order:2}
+  /* The extras after the report: the survey across, owner rating and car watch side by side */
+  .res-body>#intentCard{order:3}
+  .res-body>#ownerCard,.res-body>#carWatchCard{order:3;grid-column:auto/span 3}
+  .res-body:has(#ownerCard.hidden)>#carWatchCard,.res-body:has(#carWatchCard.hidden)>#ownerCard{grid-column:1/7}
+  .res-body>.disclaimer,.res-body>div:last-child{order:4}
+  .gc{width:112px;height:112px;font-size:38px}
+  .gc-label{font-size:13px;margin-bottom:8px}
+  /* Start screen: the lookup on the left, the sample report on the right */
+  #home{--w:1040px}
+  #home .page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);column-gap:48px;align-items:start}
+  #home .page>*{grid-column:1}
+  #home .page>#sampleCard{grid-column:2;grid-row:1/span 6;margin-top:8px}
+  #home .page>#installCard,#home .page>#recentCard,#home .page>.legal{grid-column:1/-1}
+  .home-h1{font-size:46px;line-height:1.06;letter-spacing:-1.5px}
   #premiumResults:not(.hidden){display:grid!important;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   #ownerReports{order:0}
   #addDetails{grid-column:1/-1}
-  #premiumResults>.risk-card,#premiumResults>.est-note,#premiumResults>.nhtsa-card{grid-column:1/-1}
+  #premiumResults>.risk-card,#premiumResults>.est-note,#premiumResults>.nhtsa-card,#premiumResults>.report-lock{grid-column:1/-1}
   #premiumResults:has(#issuesSection.hidden) #ownerReports,#premiumResults:has(#ownerReports.hidden) #issuesSection{grid-column:1/-1}
   .res-body>div:last-child{display:flex;gap:12px;max-width:560px;width:100%;justify-self:center}
   .res-body>div:last-child>button{flex:1;margin-bottom:0}
@@ -491,8 +512,9 @@ select.prem-input{-webkit-appearance:none;appearance:none}
       <div id="noCreditsModal" class="modal-wrap hidden">
         <div class="modal">
           <h2 id="noCreditsTitle">Your free report is used</h2>
-          <p class="sub" id="noCreditsBody">Unlock this car and 4 more for $1.99. Credits never expire.</p>
-          <button class="primary" id="noCreditsBuy" onclick="purchaseBundle('starter',this)">Unlock for $1.99</button>
+          <p class="sub" id="noCreditsBody">Unlock this car's full report for $6.99. Checking a few cars? Get 30 days of unlimited reports for $14.99.</p>
+          <button class="primary" id="noCreditsBuy" onclick="purchaseBundle('listing',this)">Unlock this car · $6.99</button>
+          <span class="pass-alt" onclick="purchaseBundle('pass30',this)">30 days unlimited · $14.99 ›</span>
           <div class="buy-note iab-pay-note hidden">Paying inside Instagram or TikTok? Card works here. For Apple Pay or Google Pay, tap ••• and choose Open in browser.</div>
           <div class="switch" onclick="document.getElementById('noCreditsModal').classList.add('hidden');openBuy()">See other options</div>
           <div class="switch" onclick="document.getElementById('noCreditsModal').classList.add('hidden')">Not now</div>
@@ -502,11 +524,12 @@ select.prem-input{-webkit-appearance:none;appearance:none}
            0 of 4 in-app checkouts were paid vs 1 of 3 in a real browser (Dec 2026). iabPayPrompt -->
       <div id="iabPayModal" class="modal-wrap hidden" onclick="if(event.target===this)iabPayClose()">
         <div class="modal">
-          <h2 id="iabPayTitle">Pay with Apple Pay?</h2>
-          <p class="sub" id="iabPayBody">Instagram's browser can't use Apple Pay. Open this page in Safari and you'll go straight to checkout for this car.</p>
-          <button class="primary" id="iabPayOpen" onclick="iabPayOpenBrowser()">Open in Safari</button>
+          <h2 id="iabPayTitle">Continue to checkout</h2>
+          <p class="sub" id="iabPayBody">Pay by card right here. Secure checkout by Stripe.</p>
+          <button class="primary" id="iabPayCard" onclick="iabPayCardHere()">Continue to checkout</button>
+          <p class="sub" id="iabPayWalletNote" style="margin:14px 0 6px;font-size:14px">Prefer Apple Pay? Instagram's browser can't use it. Open this page in Safari instead:</p>
+          <div class="switch" id="iabPayOpen" onclick="iabPayOpenBrowser()">Open in Safari ›</div>
           <div class="buy-note hidden" id="iabPayHelp" style="margin:4px 0 12px;font-size:15px;line-height:1.8;color:var(--navy);text-align:left;background:#F1F5F9;border-radius:12px;padding:10px 14px"></div>
-          <div class="switch" onclick="iabPayCardHere()">Pay with card here instead</div>
           <div class="switch" onclick="iabPayClose()">Not now</div>
         </div>
       </div>
@@ -566,7 +589,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
         <div class="page">
           <h1 class="home-h1">Don't buy a lemon.<br><span style="color:var(--blue)">Grade it first.</span></h1>
           <!-- Price up front for signed-out visitors; text set by updateHomePrice() -->
-          <button class="home-price" id="homePrice" onclick="homePriceTap()">Your first full report is free. Then 5 for $1.99.</button>
+          <button class="home-price" id="homePrice" onclick="homePriceTap()">Free report preview on any car. Full report from $6.99.</button>
           <!-- One tap to a real grade. Edit these to match recent posts; the grades shown
                here are refreshed from the live data on load (loadPopular). -->
           <div class="pop-lbl">Tap a car to see its grade</div>
@@ -729,24 +752,24 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <div class="why hidden" id="whyPanel"></div>
           </div>
 
-          <!-- Shopper comparing cars (3rd different car graded, no free report or credits left): the $1.99 pack (renderCompareOffer) -->
+          <!-- Shopper comparing cars (3rd different car graded, no free report or credits left): the 30-day pass (renderCompareOffer) -->
           <div class="compare-offer hidden" id="compareOffer">
             <button class="x" onclick="dismissCompareOffer()" aria-label="Dismiss">✕</button>
             <b id="coHead">Comparing cars?</b>
-            <div id="coSub">Get full reports on 5 cars for $1.99. Credits never expire.</div>
+            <div id="coSub">30 days of unlimited full reports for $14.99. One payment, doesn't renew.</div>
             <!-- What the full report adds for THIS car (carPerks), so the offer isn't generic -->
             <ul class="sp-perks" id="coPerks"></ul>
-            <button class="primary" id="coBuy" onclick="track('select_plan_link',{source:'compare_offer',cars_seen:String(carsSeenCount())});purchaseBundle('starter',this)">Unlock this report + 4 more · $1.99</button>
-            <span class="sp-more" onclick="openBuy()">Shopping all weekend? See unlimited passes ›</span>
+            <button class="primary" id="coBuy" onclick="track('select_plan_link',{source:'compare_offer',cars_seen:String(carsSeenCount())});purchaseBundle('pass30',this)">Unlimited reports for 30 days · $14.99</button>
+            <span class="sp-more" onclick="track('select_plan_link',{source:'compare_offer',item_id:'listing',cars_seen:String(carsSeenCount())});purchaseBundle('listing',this)">Just this car? $6.99 ›</span>
           </div>
 
           <!-- Signed-out only, once per grade. Never covers or gates the grade above. -->
           <div class="signup-prompt hidden" id="signupPrompt">
             <button class="x" onclick="dismissSignupPrompt(true)" aria-label="Dismiss">✕</button>
-            <b id="spHead">Your first full report is free</b>
+            <b id="spHead">See the report on this car</b>
             <div id="spSub" style="font-size:13px;color:#64748B;margin:2px 0 6px">Free with an account. No card needed.</div>
             <!-- Under a guest's free report only (showGuestSaveCard): the paid option leads, the free account is the smaller link -->
-            <!-- Price test: half of guests see the $9.99 pack for this car here instead of #spBuy (showGuestSaveCard) -->
+            <!-- $9.99 pack offer: only shown while PRICE_TEST_ON (test ended Dec 24 2026) -->
             <div class="pack-offer hidden" id="packOffer">
               <ul id="packPerks"></ul>
               <div class="pk-sample" id="packSample"></div>
@@ -754,11 +777,12 @@ select.prem-input{-webkit-appearance:none;appearance:none}
               <div class="pk-promise">Not useful? Full refund within 14 days.</div>
               <span class="sp-more" id="packAltBuy" onclick="track('select_plan_link',{source:'guest_save_card',item_id:'starter'});purchaseBundle('starter',this)">Just want 5 more reports? $1.99 ›</span>
             </div>
-            <button class="primary hidden" id="spBuy" onclick="track('select_plan_link',{source:this.dataset.source||'guest_save_card'});purchaseBundle('starter',this)">Get 5 full reports · $1.99</button>            <span class="sp-more hidden" id="spSaveLink" onclick="showGuestSaveForm()">Or save this report to a free account ›</span>
+            <button class="primary hidden" id="spBuy" data-bundle="pass30" onclick="track('select_plan_link',{source:this.dataset.source||'guest_save_card',item_id:this.dataset.bundle});purchaseBundle(this.dataset.bundle,this)">Unlimited reports for 30 days · $14.99</button>
+            <span class="pass-alt hidden" id="spAltBuy" data-bundle="listing" onclick="track('select_plan_link',{source:document.getElementById('spBuy').dataset.source||'guest_save_card',item_id:this.dataset.bundle});purchaseBundle(this.dataset.bundle,this)"></span>            <span class="sp-more hidden" id="spSaveLink" onclick="showGuestSaveForm()">Or save this report to a free account ›</span>
             <div id="spForm">
               <ul class="sp-perks" id="spPerks"></ul>
               <!-- First report for signed-out visitors: no form, opens the report in one tap (guestFreeAvailable) -->
-              <button class="primary hidden" id="spGuestBtn" onclick="goToGuestReport()">Show me the full report</button>
+              <button class="primary hidden" id="spGuestBtn" onclick="goToGuestReport()">Show me the free report</button>
               <div id="spAuth">
               <!-- Inside Instagram/Facebook: email links open in another browser and Google is blocked,
                    so these visitors sign up with a password right here (signupPromptPassword) -->
@@ -771,11 +795,11 @@ select.prem-input{-webkit-appearance:none;appearance:none}
               <p id="spNote">No password. We email you a link, and this car is saved to your account.</p>
               <div class="sp-row">
                 <input id="spEmail" name="email" type="email" inputmode="email" placeholder="you@email.com" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Email" onfocus="trackFieldFocus('card_email')" onkeydown="if(event.key==='Enter')signupPromptSubmit()">
-                <button class="vin-btn" id="spBtn" onclick="signupPromptSubmit()">Get it free</button>
+                <button class="vin-btn" id="spBtn" onclick="signupPromptSubmit()">Save it</button>
               </div>
               <div class="sp-row sp-pw hidden" id="spPwRow">
                 <input id="spPassword" name="password" type="password" placeholder="Choose a password" autocomplete="new-password" enterkeyhint="go" aria-label="Password" onfocus="trackFieldFocus('card_password')" onkeydown="if(event.key==='Enter')signupPromptSubmit()">
-                <button class="vin-btn" id="spPwBtn" onclick="signupPromptSubmit()">Get it free</button>
+                <button class="vin-btn" id="spPwBtn" onclick="signupPromptSubmit()">Save it</button>
               </div>
               <div class="sp-err" id="spErr"></div>
               <span class="sp-more" onclick="signupPromptMore()">Other ways to sign up</span>
@@ -786,9 +810,6 @@ select.prem-input{-webkit-appearance:none;appearance:none}
 
           <!-- One-question survey, Dec 2026: are visitors shopping, curious or owners? (renderIntent) -->
           <div class="owner-card intent-card hidden" id="intentCard"></div>
-
-          <!-- Owner ratings for this model year, and the invite to add one (renderOwnerCard) -->
-          <div class="owner-card hidden" id="ownerCard"></div>
 
           <!-- The Before You Buy Pack, once it's paid for (renderPack) -->
           <div class="pack-card hidden" id="packCard"></div>
@@ -804,8 +825,9 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             </div>
             <!-- Preview of the report's "When problems show up" card (renderRiskTeaser) -->
             <div class="risk-teaser hidden" id="riskTeaser" onclick="document.getElementById('premMileage').focus()"></div>
-            <div class="prem-desc">See every problem owners report for this model year and what to check before you buy, plus estimated miles remaining, a deal score, and full NHTSA safety &amp; recall data.</div>
-            <div class="free-note hidden" id="freeNote">Your first report is free. Create an account and it's on us.</div>
+            <ul class="locked-prev hidden" id="lockedPreview"></ul>
+            <div class="prem-desc" id="premDesc">See every problem owners report for this model year and what to check before you buy, plus estimated miles remaining, a deal score, and full NHTSA safety &amp; recall data.</div>
+            <div class="free-note hidden" id="freeNote">Free report preview. No account needed.</div>
             <div class="prem-inputs">
               <div>
                 <div class="prem-field-label">Current Mileage <span style="color:#98A0AE;font-weight:500">(optional)</span></div>
@@ -818,7 +840,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             </div>
             <button class="primary" id="unlockBtn" style="margin-top:14px" onclick="unlockPremium()">Unlock Report</button>
             <div id="unlimitedNote" class="hidden" style="text-align:center;font-size:11px;color:var(--green);margin-top:8px;font-weight:600">✓ Unlimited plan active — no credit used</div>
-            <button class="buy-link" id="unlockBuyLink" onclick="openBuy()">Need credits? Buy from $1.99 ›</button>
+            <button class="buy-link" id="unlockBuyLink" onclick="openBuy()">Checking a few cars? 30 days unlimited · $14.99 ›</button>
           </div>
 
           <!-- Premium loading -->
@@ -876,6 +898,9 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <!-- What owners of this model year report (NHTSA complaints) -->
             <div class="owner-reports hidden" id="ownerReports"></div>
 
+            <!-- Free preview only: the locked parts and the buy buttons (renderReportLock) -->
+            <div class="res-card report-lock hidden" id="reportLock"></div>
+
             <!-- Common issues -->
             <div class="issues-res hidden" id="issuesSection">
               <strong>Other Known Issues (model, all years)</strong>
@@ -897,6 +922,10 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             </div>
 
           </div><!-- /premiumResults -->
+
+          <!-- Owner ratings for this model year, and the invite to add one (renderOwnerCard).
+               Below the report since Dec 2026, so the rating ask never sits beside the paid unlock -->
+          <div class="owner-card hidden" id="ownerCard"></div>
 
           <!-- Car Watch demand test, Dec 2026: a waitlist for a paid owner subscription that doesn't exist yet (renderCarWatch).
                Below the report, so it never pushes the paid unlock down -->
@@ -989,33 +1018,24 @@ select.prem-input{-webkit-appearance:none;appearance:none}
 
       <!-- Buy credits -->
       <section id="buy" class="app hidden">
-        <div class="topbar"><button class="back" onclick="show(buyReturnTo)">‹</button><strong>Buy Credits</strong><span style="width:38px"></span></div>
+        <div class="topbar"><button class="back" onclick="show(buyReturnTo)">‹</button><strong>Full Reports</strong><span style="width:38px"></span></div>
         <div class="page">
           <div class="eyebrow">Premium reports</div>
           <h1 style="font-size:27px">Know before<br>you buy.</h1>
-          <p class="sub">Each credit unlocks one full report: deal score, remaining lifespan, common issues, and NHTSA safety &amp; recalls.</p>
+          <p class="sub">A full report shows every problem owners report for that model year, where the car's miles fall, a deal score, miles left, and NHTSA safety &amp; recalls.</p>
           <div class="balance hidden" id="buyBalance"></div>
-          <button class="plan" data-bundle="starter" onclick="purchaseBundle('starter')">
-            <div class="plan-main"><div class="plan-name">5 Credits</div><div class="plan-desc">Check a few cars you're serious about.</div></div>
-            <div class="plan-price"><div class="plan-amt">$1.99</div><div class="plan-per">$0.40 / report</div></div>
+          <!-- Prices from Dec 24 2026. The old bundles (starter, value, weekend, extended, pack)
+               still work on the server, so old links and past purchases keep working. -->
+          <button class="plan" data-bundle="pass30" onclick="purchaseBundle('pass30')">
+            <div class="plan-main"><div class="plan-name">30-Day Pass</div><div class="plan-desc">Unlimited full reports while you shop. One payment, doesn't renew.</div></div>
+            <div class="plan-price"><div class="plan-amt">$14.99</div><div class="plan-per">30 days</div></div>
           </button>
-          <button class="plan" data-bundle="weekend" onclick="purchaseBundle('weekend')">
-            <div class="plan-main"><div class="plan-name">48-Hour Unlimited</div><div class="plan-desc">Unlimited reports for a weekend of car shopping.</div></div>
-            <div class="plan-price"><div class="plan-amt">$14.99</div><div class="plan-per">2 days</div></div>
+          <button class="plan" data-bundle="listing" onclick="purchaseBundle('listing')">
+            <div class="plan-main"><div class="plan-name">One Car</div><div class="plan-desc">The full report on one car you're serious about.</div></div>
+            <div class="plan-price"><div class="plan-amt">$6.99</div><div class="plan-per">1 report</div></div>
           </button>
-          <button class="buy-link" id="morePlansBtn" onclick="this.classList.add('hidden');document.getElementById('morePlans').classList.remove('hidden');track('more_plans_open')">More options ›</button>
-          <div id="morePlans" class="hidden">
-            <button class="plan" data-bundle="value" onclick="purchaseBundle('value')">
-              <div class="plan-main"><div class="plan-name">15 Credits</div><div class="plan-desc">Compare listings while you shop around.</div></div>
-              <div class="plan-price"><div class="plan-amt">$4.99</div><div class="plan-per">$0.33 / report</div></div>
-            </button>
-            <button class="plan" data-bundle="extended" onclick="purchaseBundle('extended')">
-              <div class="plan-main"><div class="plan-name">2-Week Unlimited</div><div class="plan-desc">Unlimited reports for a longer search.</div></div>
-              <div class="plan-price"><div class="plan-amt">$29.99</div><div class="plan-per">14 days</div></div>
-            </button>
-          </div>
           <div class="buy-note iab-pay-note hidden">Paying inside Instagram or TikTok? Card works here. For Apple Pay or Google Pay, tap ••• and choose Open in browser.</div>
-          <div class="buy-note">Secure checkout by Stripe. Credits never expire.<br>You'll come back here after paying.</div>
+          <div class="buy-note">Secure checkout by Stripe. A one-car credit never expires.<br>You'll come back here after paying.</div>
         </div>
         <nav class="nav">
           <button class="navitem" onclick="show('home')"><b>⌂</b>Home</button>
@@ -1082,13 +1102,16 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.24';
+const APP_VERSION='2026.12.28';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
 // The ?v= query makes it a URL the old cache has never seen; the check against it
 // stops a reload loop if the server is still serving the old file.
 (async function checkForUpdate(){
+  // The address as opened: the car, rate and sign-in link handlers below clear the query
+  // from the address bar while the version fetch is in flight, and the reload must keep it
+  const openedHref=location.href;
   // Not while finishing an emailed sign-in link: completeSignInLink strips the one-time
   // code from the address bar, so a reload here would land signed out with the link used up.
   if(new URLSearchParams(location.search).has('oobCode')) return;
@@ -1097,7 +1120,7 @@ const APP_VERSION='2026.12.24';
     if(!r.ok) return;
     const latest=String((await r.json()).version||'');
     if(!latest||latest===APP_VERSION) return;
-    const u=new URL(location.href);
+    const u=new URL(openedHref);
     if(u.searchParams.get('v')===latest) return;
     u.searchParams.set('v',latest);
     location.replace(u.toString());
@@ -1126,11 +1149,14 @@ if(!NO_ANALYTICS){
     if(GA&&GA.internal()) analytics.setUserProperties({internal_user:'true'});
   }catch(e){}
 }
+// $9.99 pack price test, ended Dec 24 2026 (pack: 44 viewers, 0 checkouts; $1.99: 45 viewers,
+// 1): nobody new is put in it and events stop carrying price_test. Bought packs still show.
+const PRICE_TEST_ON=false;
 // Funnel events (view in Firebase console → Analytics → Events)
 function track(name, params){
   const p=Object.assign({app:'phone'}, GA?GA.common():{}, params||{});
   // Which price they were shown (priceArm), once they're in the $9.99 pack test
-  if(/^(paywall_view|select_plan|select_plan_link|begin_checkout|pack_view|pack_copy_text)$/.test(name)){
+  if(PRICE_TEST_ON && /^(paywall_view|select_plan|select_plan_link|begin_checkout|pack_view|pack_copy_text)$/.test(name)){
     const arm=store.get('gmc_price_test'); if(arm) p.price_test=arm;
   }
   if(NO_ANALYTICS){ console.debug('[GMC track]',name,p); return; }
@@ -1144,6 +1170,8 @@ const PLANS={
   value:   {item_id:'value',   item_name:'15 Report Credits', price:4.99},
   weekend: {item_id:'weekend', item_name:'48-Hour Unlimited', price:14.99},
   extended:{item_id:'extended',item_name:'2-Week Unlimited',  price:29.99},
+  listing: {item_id:'listing', item_name:'Listing Check',     price:6.99},
+  pass30:  {item_id:'pass30',  item_name:'30-Day Pass',       price:14.99},
 };
 const planParams=id=>{ const p=PLANS[id]; return p?{currency:'USD',value:p.price,items:[{...p,quantity:1}]}:{}; };
 // localStorage can throw in private mode and some in-app browsers
@@ -1200,7 +1228,7 @@ function vehicleName(v){ return `${v.year} ${displayMake(v.make)} ${displayModel
 // Three ways in, all ending in onSignedIn: an emailed sign-in link (the default,
 // and the one that works inside Instagram/Facebook), Google, or a password.
 const AUTH_COPY={
-  signup:{title:'Create your free account', sub:'Save your grades, keep your search history, and get your first full report free.',
+  signup:{title:'Create your free account', sub:'Save your grades and keep your search history.',
           link:'Email me a sign-in link', pw:'Create account', sw:'Already have an account? <b>Sign in</b>'},
   signin:{title:'Welcome back', sub:'Sign in to see your saved cars and credits.',
           link:'Email me a sign-in link', pw:'Sign in', sw:"New here? <b>Create a free account</b>"},
@@ -1518,7 +1546,7 @@ function finishSignIn(){
   runPendingBundle();
 }
 // A plan tapped while signed out (purchaseBundle), opened once the account exists
-const BUNDLE_IDS=['starter','pack','value','weekend','extended'];
+const BUNDLE_IDS=['starter','pack','value','weekend','extended','listing','pass30'];
 let pendingBundle=null;
 function runPendingBundle(){
   const b=pendingBundle; pendingBundle=null;
@@ -1660,6 +1688,7 @@ async function refreshCredits(){
 // Price test, started Dec 2026: under a guest's free report, PACK_SHARE of browsers see the
 // pack for that car (with the $1.99 reports as the small option) and the rest see the $1.99
 // reports as before. ?price_test=pack or ?price_test=control forces one for checking.
+// Ended Dec 24 2026: see PRICE_TEST_ON above track()
 const PACK_SHARE=0.5;
 const PACK_PRICE='$9.99';
 let packs={}, packsUid=null;   // users/{uid}/packs, written only by the Stripe webhook
@@ -1747,7 +1776,7 @@ function updateHomePrice(){
   // Don't flash it at account holders while their sign-in loads
   const loading=!authSettled && !!store.get('gmc_has_account');
   el.classList.toggle('hidden',loading || !!currentUser || guestPaid());
-  el.textContent=used?`Get 5 full reports for ${PAYWALL_PRICE} ›`:`Your first full report is free. Then 5 for ${PAYWALL_PRICE}.`;
+  el.textContent=used?`Full reports from ${PAYWALL_PRICE} ›`:`Free report preview on any car. Full report from ${PAYWALL_PRICE}.`;
   el.style.cursor=used?'pointer':'default';
 }
 function homePriceTap(){
@@ -1766,14 +1795,17 @@ function updateUnlimitedNote(){
   // A guest who paid has credits, so they're treated like the 1 CREDIT case.
   const guestUsed=!currentUser && !guestFreeAvailable() && !guestPaid();
   document.getElementById('freeNote').classList.toggle('hidden',!!currentUser||guestUsed);
-  document.getElementById('freeNote').textContent='Your first report is free. No account needed.';
-  document.getElementById('creditBadge').textContent=guestFreeAvailable()?'FREE':guestUsed?`5 FOR ${PAYWALL_PRICE}`:'1 CREDIT';
+  document.getElementById('freeNote').textContent='Free report preview. No account needed.';
+  document.getElementById('creditBadge').textContent=guestFreeAvailable()?'FREE':guestUsed?PAYWALL_PRICE:'1 CREDIT';
   setUnlockLabel();
+  renderLockedPreview();
   if(typeof updateBuyBalance==='function') updateBuyBalance();
 }
 // Signed in, balance known to be 0 and no unlimited plan: the next unlock costs money,
 // so the button says so (nobody ever reached the old "Out of Credits" modal)
-const PAYWALL_PRICE='$1.99';
+// One car's report (bundle 'listing'). The 30-day pass (bundle 'pass30') is PASS_PRICE.
+const PAYWALL_PRICE='$6.99';
+const PASS_PRICE='$14.99';
 function outOfCredits(){ return !!currentUser && userCredits===0 && !hasUnlimited; }
 // After paying, the webhook takes a few seconds to add the credits. Until then the
 // button must not send the buyer to checkout a second time.
@@ -1783,9 +1815,9 @@ function setUnlockLabel(){
   const b=document.getElementById('unlockBtn');
   if(!b) return;
   b.disabled=creditsPending();
-  b.textContent=!currentUser?(guestFreeAvailable()?'Unlock Free Report'
-      :creditsPending()?'Adding your credits…'
-      :guestPaid()?'Unlock Report'
+  b.textContent=!currentUser?(creditsPending()?'Adding your credits…'
+      :guestPaid()?'Unlock full report'
+      :guestFreeAvailable()?(FREE_PREVIEW?'See the free report':'Unlock Free Report')
       :`Unlock this report · ${PAYWALL_PRICE}`)
     :creditsPending()?'Adding your credits…'
     :outOfCredits()?`Unlock this report · ${PAYWALL_PRICE}`
@@ -2093,8 +2125,16 @@ function gradeParams(){
 // and we ask for the account afterwards: save it and get 1 more free report.
 // If storage is blocked the key never sticks, which only means more free reports.
 const GUEST_KEY='gmc_guest_report';
+// Dec 24 2026: a guest's free report is a preview. Grades, the top problem owners report,
+// the safety rating and recalls stay free; the rest is locked until this car is bought
+// (listing) or a pass covers it. Nov 20-Dec 24: 189 people read the free full report and
+// only 9 ever reached the paywall: the one car they cared about was already fully free.
+const FREE_PREVIEW=true;
+let previewMode=false;
 // One free report per browser: an account made after the guest report was used starts at 0 credits
-function signupCredit(){ return store.get(GUEST_KEY)?0:1; }
+// No free report for signing up (Dec 26 2026): it gave away the $6.99 unlock for an email.
+// Accounts still save cars. Was: store.get(GUEST_KEY)?0:1. Revisit after the lock test.
+function signupCredit(){ return 0; }
 function guestCarKey(v){ return v?`${v.year}|${v.make}|${v.model}`.toLowerCase():''; }
 function guestFreeAvailable(){
   if(currentUser) return false;
@@ -2132,7 +2172,9 @@ function setGuestMode(guest){
   document.getElementById('spGuestBtn').classList.toggle('hidden',!guest);
   document.getElementById('spAuth').classList.toggle('hidden',guest);
   document.getElementById('signupPrompt').classList.toggle('free-teaser',guest);
-  document.getElementById('spSub').textContent=guest?'Free. No account, no card.':'Free with an account. No card needed.';
+  document.getElementById('spSub').textContent=guest?'Free. No account, no card.'
+    :signupCredit()===0&&!currentUser?`Keep the cars you grade in one place. Full report from ${PAYWALL_PRICE}.`
+    :'Free with an account. No card needed.';
 }
 // The card moves under the report after a guest unlock; this puts it back on the next grade
 let spAnchor=null;
@@ -2145,10 +2187,11 @@ function signupPromptHome(){
   signupPromptAnchor().after(el);
   el.classList.remove('guest-save');
   document.getElementById('spBuy').classList.add('hidden');
+  document.getElementById('spAltBuy').classList.add('hidden');
   document.getElementById('spSaveLink').classList.add('hidden');
   document.getElementById('packOffer').classList.add('hidden');
 }
-// Guest save card: the free-account form stays folded behind the link under the $1.99 button
+// Guest save card: the free-account form stays folded behind the link under the buy button
 function showGuestSaveForm(){
   track('signup_prompt_click',Object.assign({source:'post_report',prompt:'guest_save'},gradeParams()));
   document.getElementById('spSaveLink').classList.add('hidden');
@@ -2162,14 +2205,22 @@ function showGuestSaveCard(){
   el.classList.add('guest-save');
   setupSignupForm();
   setGuestMode(false);
-  // Lead with the pack: only 1 of 53 guests tapped the old small $1.99 line (Dec 2026)
-  document.getElementById('spHead').textContent='Checking more cars?';
-  document.getElementById('spSub').textContent=`Get full reports on 5 more cars for ${PAYWALL_PRICE}. Credits never expire.`;
+  if(previewMode){
+    // They just read the preview, so the next step is the rest of this car's report
+    document.getElementById('spHead').textContent='Want the rest of this report?';
+    document.getElementById('spSub').textContent=`Every problem owners report, what to check on a test drive, miles left and a deal score. ${PAYWALL_PRICE} once, no account needed.`;
+    setSpBuy('listing','pass30');
+  }else{
+    // They just read a full report, so the next step is more of them: the 30-day pass leads
+    document.getElementById('spHead').textContent='Checking more cars?';
+    document.getElementById('spSub').textContent=`Get full reports like this on every car you look at for 30 days. ${PASS_PRICE}, one payment, doesn't renew.`;
+    setSpBuy('pass30');
+  }
   document.getElementById('spPerks').innerHTML='';
   document.getElementById('spForm').classList.add('hidden');
   document.getElementById('spBuy').dataset.source='guest_save_card';
   // $9.99 pack price test (priceArm). Cars the pack can't be built for, or already bought, stay out of it.
-  const inTest=GMCPack.available(currentVehicle?.rating) && !hasPack(currentVehicle);
+  const inTest=PRICE_TEST_ON && GMCPack.available(currentVehicle?.rating) && !hasPack(currentVehicle);
   const arm=inTest?priceArm():'';
   document.getElementById('packOffer').classList.add('hidden');
   if(arm==='pack') showPackOffer();
@@ -2183,7 +2234,7 @@ function showGuestSaveCard(){
   track('signup_prompt_shown',Object.assign({source:'post_report',prompt:'guest_save'},gradeParams()));
 }
 
-// ── COMPARING CARS: $1.99 pack offer ──
+// ── COMPARING CARS: 30-day pass offer ──
 // ~170 visitors loaded 3+ grades in a week (Dec 2026) but nothing offered them the pack then.
 // From the 3rd different car (kept for a day), when the next report would cost money:
 // signed out with the free report used, or signed in with 0 credits and no unlimited plan.
@@ -2218,7 +2269,7 @@ function renderCompareOffer(found){
   // Speak to this car (Dec 2026: a shopper scrolled past the generic card 12 times without a tap)
   const name=vehicleName(currentVehicle);
   document.getElementById('coHead').textContent=`Buying this ${name}? See what to check first`;
-  document.getElementById('coSub').textContent=`That's ${n} cars so far. The full report on this one shows:`;
+  document.getElementById('coSub').textContent=`That's ${n} cars so far. ${PASS_PRICE} gets you full reports on every car for 30 days. On this one:`;
   document.getElementById('coPerks').innerHTML=carPerks().map(t=>`<li>${esc(t)}</li>`).join('');
   track('paywall_view',{source:'compare_offer',cars_seen:String(n),signed_in:currentUser?'yes':'no'});
 }
@@ -2251,7 +2302,7 @@ function onGradeShown(found){
   // Free report used: the pack leads, with the free account below it. The comparing-cars
   // card above already has the same button from the 3rd car on.
   else if(document.getElementById('compareOffer').classList.contains('hidden')){
-    document.getElementById('spSub').textContent=`Your free report is used. Get full reports on 5 cars for ${PAYWALL_PRICE}. Credits never expire.`;
+    document.getElementById('spSub').textContent=`Your free report is used. Unlock this car for ${PAYWALL_PRICE}, or every car you check for 30 days for ${PASS_PRICE}.`;
     // The sign-up form no longer comes with a free report here, so it folds behind a link
     document.getElementById('spAuth').classList.add('hidden');
     const save=document.getElementById('spSaveLink');
@@ -2259,10 +2310,20 @@ function onGradeShown(found){
     save.classList.remove('hidden');
     const buy=document.getElementById('spBuy');
     buy.dataset.source='post_grade';
+    setSpBuy('listing','pass30');
     buy.classList.remove('hidden');
     track('paywall_view',Object.assign({source:'post_grade',signed_in:'no'},gradeParams()));
   }
   track('signup_prompt_shown',Object.assign({source:'post_grade',prompt:guest?'guest_teaser':'free_report'},gradeParams()));
+}
+// The buy button in the signup card, and the small link under it, by bundle
+const SP_LABELS={listing:`Unlock this car · ${PAYWALL_PRICE}`, pass30:`Unlimited reports for 30 days · ${PASS_PRICE}`};
+const SP_ALT_LABELS={listing:`Just this car? ${PAYWALL_PRICE} ›`, pass30:`Checking a few cars? 30 days unlimited · ${PASS_PRICE} ›`};
+function setSpBuy(main,alt){
+  const b=document.getElementById('spBuy'), a=document.getElementById('spAltBuy');
+  b.dataset.bundle=main; b.textContent=SP_LABELS[main];
+  a.classList.toggle('hidden',!alt);
+  if(alt){ a.dataset.bundle=alt; a.textContent=SP_ALT_LABELS[alt]; }
 }
 function spBtnLabel(){ return signupCredit()?'Get it free':'Save it'; }
 function setupSignupForm(){
@@ -2299,14 +2360,24 @@ function carPerks(){
   perks.push('Miles left and a deal score for the asking price');
   return perks;
 }
+// What the free preview shows (no price here: Dec 20, a price made the free report read as a paywall)
+function previewPerks(){
+  const top=(currentVehicle?.rating?.issues||[])[0];
+  const p=[];
+  if(top) p.push(`The #1 problem owners report (${top.label.toLowerCase()}) and what to check for it`);
+  p.push('Its NHTSA safety rating and recalls, and how to check a VIN free');
+  return p;
+}
 function renderSignupPerks(){
   // Most visitors aren't buying (they come from videos), so the headline only asks
   // "Buying this?" of people who said they're shopping (renderIntent). What's in it is listed under it.
   const name=currentVehicle?vehicleName(currentVehicle):'this car';
+  // Before the free report, list what the free preview shows, not the locked parts
+  const free=FREE_PREVIEW && !currentUser && guestFreeAvailable() && !guestPaid();
   document.getElementById('spHead').textContent=store.get('gmc_intent')==='shopping'
     ? `Buying this ${name}? See what to check first`
-    : `See the full report on the ${name}`;
-  document.getElementById('spPerks').innerHTML=carPerks().map(t=>`<li>${esc(t)}</li>`).join('');
+    : `See the ${free?'':'full '}report on the ${name}`;
+  document.getElementById('spPerks').innerHTML=(free?previewPerks():carPerks()).map(t=>`<li>${esc(t)}</li>`).join('');
 }
 function dismissSignupPrompt(byUser){
   const el=document.getElementById('signupPrompt');
@@ -2649,6 +2720,7 @@ async function checkGrade(){
     track('grade_shown',{method:lookupMethod||'unknown',found:!!rating?.overall,grade:rating?.overall||(rating?.cutOff?'not_graded':rating?.tooNew?'too_new':rating?.ungraded?'not_graded':'none'),has_vin:!!vin,signed_in:!!currentUser,...carIdentity(year,make,model)});
     onGradeShown(!!(rating?.overall||rating?.tooNew));
     renderRiskTeaser();
+    renderLockedPreview();
     renderOwnerCard();
     renderCarWatch();
     renderIntent();
@@ -2843,15 +2915,16 @@ async function unlockPremium(stayAtTop=false){
   // after that, premium requires an account and the credit is spent server-side
   // A guest who paid (anonymous account with credits) spends them like a signed-in user,
   // but uses the free report first
-  const guest=!currentUser && (guestFreeAvailable() || !guestPaid());
+  // With the preview, a guest who paid spends the credit even on the car they previewed
+  const guest=!currentUser && (FREE_PREVIEW ? !guestPaid() : (guestFreeAvailable() || !guestPaid()));
   if(guest && creditsPending()){ toast('Adding your credits, one moment…'); return; }
-  // Free report already used: the button shows the price, so go to the $1.99 pack.
+  // Free report already used: the button shows the price, so go to checkout for this one car.
   // purchaseBundle opens checkout straight away (anonymous guest account, no sign-up).
   if(guest && !guestFreeAvailable()){
     const {year,make,model}=currentVehicle;
     track('unlock_attempt',{make,model,year:String(year),guest:true,free_used:true});
     track('paywall_view',{source:'unlock_button',make,model,year:String(year),signed_in:'no'});
-    purchaseBundle('starter',document.getElementById('unlockBtn'));
+    purchaseBundle('listing',document.getElementById('unlockBtn'));
     return;
   }
 
@@ -2861,14 +2934,14 @@ async function unlockPremium(stayAtTop=false){
     store.set(GUEST_KEY,guestCarKey(currentVehicle));
     // Adding mileage to a report that's already open isn't a second unlock
     if(!updatingReport) track('unlock_attempt',{make,model,year:String(year),guest:true,has_mileage:hasMileage});
-    if(!updatingReport) track('unlock_report',{make,model,year:String(year),guest:true,unlimited:false,credit_spent:false,has_price:price>0,has_mileage:hasMileage});
+    if(!updatingReport) track('unlock_report',{make,model,year:String(year),guest:true,unlimited:false,credit_spent:false,has_price:price>0,has_mileage:hasMileage,preview:FREE_PREVIEW?'yes':'no'});
   }else{
     if(creditsPending()){ toast('Adding your credits, one moment…'); return; }
     if(outOfCredits()){
       if(checkoutBusy) return;
       track('unlock_attempt',{make,model,year:String(year),out_of_credits:true});
       track('paywall_view',{source:'unlock_button',make,model,year:String(year)});
-      purchaseBundle('starter',unlockBtn);
+      purchaseBundle('listing',unlockBtn);
       return;
     }
     unlockBtn.disabled=true; unlockBtn.textContent='Checking credits…';
@@ -2884,7 +2957,10 @@ async function unlockPremium(stayAtTop=false){
       spend=res.data||{};
     }catch(err){
       console.error('[GMC] useReportCredit error:',err);
-      if(err.code==='functions/failed-precondition'){ userCredits=0; openNoCredits(); track('out_of_credits'); }
+      // The free credit for rating your car can't unlock a car you rated: keep the count (it
+      // still works on any other car) and say so, with the buy options
+      if(err.code==='functions/failed-precondition' && err.details?.reason==='reward-own-car'){ openNoCredits('reward-own-car'); track('reward_own_car_blocked',{make,model,year:String(year)}); }
+      else if(err.code==='functions/failed-precondition'){ userCredits=0; openNoCredits(); track('out_of_credits'); }
       else if(err.code==='functions/unauthenticated'){ toast('Please sign in again'); openAccount('signin','unlock'); }
       else toast('Could not verify credits. Please try again.');
       return;
@@ -2926,11 +3002,12 @@ async function unlockPremium(stayAtTop=false){
     ]);
 
     // Render premium results
+    previewMode=guest && FREE_PREVIEW;
     renderPremiumResults({mileage,price,avgLifespan,maxReported,commonIssues,overallGrade,dealResult,nhtsaRating,recalls});
 
     document.getElementById('premiumLoading').classList.add('hidden');
     document.getElementById('premiumResults').classList.remove('hidden');
-    document.getElementById('addDetails').classList.toggle('hidden',!guest||(mileage>0&&price>0));
+    document.getElementById('addDetails').classList.toggle('hidden',!guest||previewMode||(mileage>0&&price>0));
     if(guest && stayAtTop!==true) document.getElementById('premiumResults').scrollIntoView({block:'start'});
     updatingReport=false;
     if(guest) showGuestSaveCard();
@@ -2965,6 +3042,23 @@ function riskIssue(r){
   let top=window.GMCIssues?GMCIssues.headlineIssue(r?.issues):null;
   if(top&&!mi?.[top.key]) top=(r.issues||[]).find(i=>mi?.[i.key]&&GMCIssues.ISSUE_THEMES[i.key].drivetrain)||null;
   return top;
+}
+// What the full report adds for this car, as locked rows, when the next report costs money
+// (free report used and nothing paid, or signed in with 0 credits). Same facts as carPerks.
+function renderLockedPreview(){
+  const el=document.getElementById('lockedPreview'), desc=document.getElementById('premDesc');
+  if(!el) return;
+  const costs=currentUser ? outOfCredits() : (!guestFreeAvailable() && !guestPaid());
+  const v=currentVehicle;
+  const show=costs && !!v && !showingExample && !!v.rating;
+  el.classList.toggle('hidden',!show);
+  desc.classList.toggle('hidden',show);
+  if(!show) return;
+  // The risk teaser right above already covers "when it usually starts"
+  const teaser=!document.getElementById('riskTeaser').classList.contains('hidden');
+  const risk=riskIssue(v.rating);
+  const perks=carPerks().filter(t=>!(teaser && risk && t.startsWith(`When ${risk.label.toLowerCase()}`)));
+  el.innerHTML='<li class="lp-head">In the full report on this car</li>'+perks.map(t=>`<li>${esc(t)}</li>`).join('');
 }
 // Free preview of that card in the unlock box: the range is shown, where this car
 // falls is what the report adds (its mileage goes in the box right below)
@@ -3063,8 +3157,8 @@ function renderPremiumResults({mileage,price,avgLifespan,maxReported,commonIssue
   if(yIssues.length){
     const v=currentVehicle;
     or.innerHTML=`<strong>What ${esc(v.year)} ${esc(displayModel(v.model))} owners report</strong>
-      <div class="sub">Top problems in owner complaints filed with NHTSA, and what to check before you buy.</div>
-      ${yIssues.map(i=>`<div class="or-item">
+      <div class="sub">${previewMode?'The top problem':'Top problems'} in owner complaints filed with NHTSA, and what to check before you buy.</div>
+      ${(previewMode?yIssues.slice(0,1):yIssues).map(i=>`<div class="or-item">
         <div class="or-head"><span>${esc(i.label)}${i.recall?'<span class="recall-pill">Recall issued</span>':''}</span><span class="or-count">${i.count.toLocaleString()} reports</span></div>
         <div class="or-tip">${i.recall?'A recall covers this. Run the VIN to confirm the repair was done. ':''}${esc(i.tip)}</div>
       </div>`).join('')}`;
@@ -3116,6 +3210,25 @@ function renderPremiumResults({mileage,price,avgLifespan,maxReported,commonIssue
     recallsList.innerHTML='';
     noRecalls.classList.remove('hidden');
   }
+  renderReportLock();
+}
+// Preview: hide the paid parts and list them, locked, with the buy buttons in their place
+function renderReportLock(){
+  const res=document.getElementById('premiumResults'), lock=document.getElementById('reportLock');
+  [document.getElementById('dealCard'),res.querySelector('.stat-grid'),res.querySelector(':scope > .est-note')]
+    .forEach(el=>el&&el.classList.toggle('hidden',previewMode));
+  if(previewMode){
+    document.getElementById('riskCard').classList.add('hidden');
+    document.getElementById('issuesSection').classList.add('hidden');
+  }
+  lock.classList.toggle('hidden',!previewMode);
+  if(!previewMode){ lock.innerHTML=''; return; }
+  const v=currentVehicle;
+  lock.innerHTML=`<b class="rl-head">Unlock the full report on this ${esc(vehicleName(v))}</b>
+    <ul class="locked-prev">${carPerks().map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+    <button class="primary" onclick="track('select_plan_link',{source:'report_preview',item_id:'listing'});purchaseBundle('listing',this)">Unlock this car · ${PAYWALL_PRICE}</button>
+    <span class="pass-alt" onclick="track('select_plan_link',{source:'report_preview',item_id:'pass30'});purchaseBundle('pass30',this)">Checking a few cars? 30 days unlimited · ${PASS_PRICE} ›</span>`;
+  track('paywall_view',{source:'report_preview',make:v.make,model:v.model,year:String(v.year),signed_in:'no'});
 }
 
 // ── 10. UI HELPERS ───────────────────────────────────────────────────────────
@@ -3135,7 +3248,7 @@ function openMore(){
     const bal=hasUnlimited?'Unlimited plan active':userCredits!==null?`${userCredits} credit${userCredits!==1?'s':''}`:'';
     who.innerHTML=`<b>${esc(currentUser.email||'Signed in')}</b>${esc(bal)}`;
   } else {
-    who.innerHTML='<b>Not signed in</b>Save your grades and get your first full report free.';
+    who.innerHTML='<b>Not signed in</b>Save your grades and keep your search history.';
   }
   document.getElementById('moreSignInBtn').classList.toggle('hidden',!!currentUser);
   document.getElementById('moreAuthBtn').classList.toggle('hidden',!currentUser);
@@ -3275,7 +3388,10 @@ async function renderOwnerCard(){
   const n=st?.n||0;
   const mine=myOwnerReports[ownerKey(v.year,v.make.toLowerCase(),v.model.toLowerCase())];
   const btn=`<button class="owner-btn" onclick="openRate(currentVehicle,'results_card')">${mine?'Update your rating':'Own one? Rate it'}</button>`;
-  const reward=(!currentUser||!ownerCredited)&&!v.rating?.ungraded?' and get a free full report':'';
+  // The card asks everyone (owner data matters) but no longer advertises the free-report reward:
+  // shoppers read "rate it, get a free full report" as a way around the $6.99 unlock. The reward
+  // is still explained inside the rating form (openRate) and still granted after a rating.
+  const reward=' to help other buyers see how it holds up';
   if(n>=OWNER_MIN){
     const pct=x=>Math.round(100*x/n)+'%';
     const probs=Object.entries(st.p||{}).sort((a,b)=>b[1]-a[1]).slice(0,3)
@@ -3591,10 +3707,14 @@ var buyReturnTo='home';
 // paywall_view = a price was put in front of the user (buy screen, out-of-credits
 // modal, priced Unlock button). select_plan = they tapped one.
 function showIabPayNotes(){ document.querySelectorAll('.iab-pay-note').forEach(n=>n.classList.toggle('hidden',!IN_APP)); }
-function openNoCredits(){
+function openNoCredits(reason){
   const v=currentVehicle;
   const name=v?vehicleName({year:v.year,make:v.make,model:v.model}):'this car';
-  document.getElementById('noCreditsBody').textContent=`Unlock the ${name} and 4 more cars for ${PAYWALL_PRICE}. Credits never expire.`;
+  const ownCar=reason==='reward-own-car';
+  document.getElementById('noCreditsTitle').textContent=ownCar?'Your free report is for another car':'Unlock this report';
+  document.getElementById('noCreditsBody').textContent=ownCar
+    ?`Thanks for rating your car! Your free report works on any car you didn't rate. Unlock the ${name} for ${PAYWALL_PRICE}, or get 30 days of unlimited reports for ${PASS_PRICE}.`
+    :`Unlock the ${name}'s full report for ${PAYWALL_PRICE}. Checking a few cars? Get 30 days of unlimited reports for ${PASS_PRICE}.`;
   showIabPayNotes();
   document.getElementById('noCreditsModal').classList.remove('hidden');
   track('paywall_view',{source:'out_of_credits'});
@@ -3674,17 +3794,19 @@ function iabPayPrompt(bundleType, srcBtn){
   const app=iabAppName(), wallet=IS_ANDROID_UA?'Google Pay':'Apple Pay', browser=IS_ANDROID_UA?'Chrome':'Safari';
   const v=currentVehicle, forCar=v?` for the ${vehicleName(v)}`:'';
   iabSetAddress(bundleType);
-  document.getElementById('iabPayTitle').textContent=`Pay with ${wallet}?`;
+  // Card checkout works inside in-app browsers, so it's the main button (Dec 26 2026:
+  // the old box led with "open in Safari" steps and hid card checkout in a small link).
+  document.getElementById('iabPayTitle').textContent='Continue to checkout';
+  document.getElementById('iabPayBody').textContent=`Pay by card right here${forCar}. Secure checkout by Stripe.`;
+  document.getElementById('iabPayWalletNote').textContent=`Prefer ${wallet}? ${app}'s browser can't use it. Open this page in ${browser} and it goes straight to checkout:`;
   const help=document.getElementById('iabPayHelp');
   if(IS_ANDROID_UA){
-    document.getElementById('iabPayBody').textContent=`${app}'s browser can't use ${wallet}. Open this page in ${browser} and you'll go straight to checkout${forCar}.`;
-    document.getElementById('iabPayOpen').textContent=`Open in ${browser}`;
+    document.getElementById('iabPayOpen').textContent=`Open in ${browser} ›`;
     document.getElementById('iabPayOpen').classList.remove('hidden');
     help.classList.add('hidden');
   }else{
     // iPhone: no button can leave the app reliably (Dec 2026 test), so show the menu steps
     const menu=app==='Instagram'?'Open in external browser':'Open in browser';
-    document.getElementById('iabPayBody').textContent=`${app}'s browser can't use ${wallet}. Open this page in ${browser} and it goes straight to checkout${forCar}:`;
     document.getElementById('iabPayOpen').classList.add('hidden');
     help.innerHTML=`<b>1.</b> Tap <b>•••</b> at the top right<br><b>2.</b> Tap <b>${esc(menu)}</b>`;
     help.classList.remove('hidden');
