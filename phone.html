@@ -125,6 +125,14 @@ h1{font-size:32px;line-height:1.05;margin:8px 0 9px;letter-spacing:-1.5px;color:
 .locked-prev .lp-head{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748B;background:none;border:0;padding:0 0 2px}
 .locked-prev .lp-head::before{content:none}
 .report-lock .rl-head{display:block;font-size:15px;margin-bottom:10px}
+.lr-list{border:1px solid #E2E8F0;border-radius:12px;padding:10px 11px 8px;margin:0 0 10px;background:#fff}
+.lr-cap{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748B;margin-bottom:6px}
+.lr-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #F1F5F9;font-size:13px}
+.lr-row:first-of-type{border-top:0}
+.lr-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;filter:blur(5px);user-select:none;color:#334155;font-weight:600}
+.lr-count{flex:none;font-weight:700;color:var(--ink)}
+.lr-row .recall-pill{margin:0;flex:none}
+.lr-more{font-size:12px;color:#64748B;padding-top:4px}
 .pass-alt{display:block;text-align:center;font-size:12.5px;font-weight:600;color:var(--blue);margin-top:9px;cursor:pointer}
 .prem-inputs{display:flex;flex-direction:column;gap:10px}
 .prem-field-label{font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:600}
@@ -1102,7 +1110,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.28.2';
+const APP_VERSION='2026.12.28.3';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -2377,7 +2385,22 @@ function renderSignupPerks(){
   document.getElementById('spHead').textContent=store.get('gmc_intent')==='shopping'
     ? `Buying this ${name}? See what to check first`
     : `See the ${free?'':'full '}report on the ${name}`;
-  document.getElementById('spPerks').innerHTML=(free?previewPerks():carPerks()).map(t=>`<li>${esc(t)}</li>`).join('');
+  const sp=document.getElementById('spPerks'), hasRows=!free&&lockedRowsHtml();
+  sp.innerHTML=(free?previewPerks():carPerks().slice(hasRows?1:0)).map(t=>`<li>${esc(t)}</li>`).join('');
+  let box=document.getElementById('spRows');
+  if(!box){ const buy=document.getElementById('spBuy'); box=document.createElement('div'); box.id='spRows'; buy.parentNode.insertBefore(box,buy); }
+  box.innerHTML=hasRows||'';
+}
+// What's behind the lock for this car: each hidden problem's real report count and
+// recall flag, with only its name blurred (the real name isn't put in the page).
+// '' when the car has no hidden problems.
+function lockedRowsHtml(){
+  const v=currentVehicle, hid=(v?.rating?.issues||[]).slice(1), shown=hid.slice(0,4), extra=hid.length-shown.length;
+  if(!shown.length) return '';
+  const fake=n=>'Mmmmm nnnnn oooo '.repeat(4).slice(0,Math.max(10,Math.min(34,n)));
+  return `<div class="lr-list"><div class="lr-cap">${hid.length} more problem${hid.length>1?'s':''} ${esc(v.year)} owners report</div>
+    ${shown.map(i=>`<div class="lr-row"><span class="lr-name" aria-label="Locked problem">${fake((i.label||'').length)}</span>${i.recall?'<span class="recall-pill">Recall</span>':''}<span class="lr-count">${i.count.toLocaleString()} reports</span></div>`).join('')}
+    ${extra>0?`<div class="lr-more">+ ${extra} more</div>`:''}</div>`;
 }
 function dismissSignupPrompt(byUser){
   const el=document.getElementById('signupPrompt');
@@ -3224,8 +3247,11 @@ function renderReportLock(){
   lock.classList.toggle('hidden',!previewMode);
   if(!previewMode){ lock.innerHTML=''; return; }
   const v=currentVehicle;
+  const rows=lockedRowsHtml();
+  const perks=carPerks().slice(rows?1:0);
   lock.innerHTML=`<b class="rl-head">Unlock the full report on this ${esc(vehicleName(v))}</b>
-    <ul class="locked-prev">${carPerks().map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+    ${rows}
+    <ul class="locked-prev">${perks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
     <button class="primary" onclick="track('select_plan_link',{source:'report_preview',item_id:'listing'});purchaseBundle('listing',this)">Unlock this car · ${PAYWALL_PRICE}</button>
     <span class="pass-alt" onclick="track('select_plan_link',{source:'report_preview',item_id:'pass30'});purchaseBundle('pass30',this)">Checking a few cars? 30 days unlimited · ${PASS_PRICE} ›</span>`;
   track('paywall_view',{source:'report_preview',make:v.make,model:v.model,year:String(v.year),signed_in:'no'});
