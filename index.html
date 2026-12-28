@@ -1568,6 +1568,25 @@
         </div>
     </section>
 
+    <!-- Why I built this: the owner's own story and photo (approved 2026-12-28).
+         Plate, house number and the tow driver's face are blurred in founder-tow.jpg. -->
+    <section class="lp-section lp-founder" id="why">
+        <div class="lp-wrap lp-founder-grid">
+            <figure class="lp-founder-photo" data-reveal>
+                <img src="/founder-tow.jpg" alt="Brody's black Lexus GS 430 about to be loaded onto a flatbed tow truck in a driveway" width="960" height="720" loading="lazy">
+                <figcaption>My GS 430, heading to the shop at 209,000 miles.</figcaption>
+            </figure>
+            <div data-reveal style="--d:.1s">
+                <div class="lp-kicker">Why I built this</div>
+                <h2>My car got towed, and I thought the engine was done.</h2>
+                <p>At 209,000 miles, my Lexus GS 430 started misfiring badly. I'm not a great mechanic, and I honestly thought the whole engine had blown. I kept wondering if I'd bought the wrong car, and whether I should just sell it.</p>
+                <p>It turned out to be one bad coil pack. The scary part wasn't the repair. It was having no idea whether this was a common problem for that car or a sign of something much worse.</p>
+                <p>So I built GradeMyCar: see what owners of the same model year actually report, before you buy, and before you panic.</p>
+                <div class="lp-founder-sign">Brody <span>Founder, GradeMyCar</span></div>
+            </div>
+        </div>
+    </section>
+
     <!-- What a bad year costs -->
     <section class="lp-section lp-cost">
         <div class="lp-wrap lp-cost-grid">
@@ -1717,6 +1736,47 @@
         </div>
     </section>
 
+    <!-- What the $6.99 report shows. Every number is from the live 2014 Ford Focus full report
+         (phone.html, checked 2026-12-28); update them together if the data changes. -->
+    <section class="lp-section lp-section-alt lp-inside" id="inside">
+        <div class="lp-wrap lp-inside-grid">
+            <div data-reveal>
+                <div class="lp-kicker">The $6.99 report</div>
+                <h2>Here's what you'd see for a 2014 Ford Focus.</h2>
+                <p>The free grade tells you a year has problems. The full report tells you which ones, when they show up, and what to check on the car in front of you.</p>
+                <ul class="lp-inside-list">
+                    <li><b>Every problem owners report</b>, with what to check on a test drive</li>
+                    <li><b>When problems show up</b>, by mileage</li>
+                    <li><b>Which ones a recall covers</b>, plus the full recall list</li>
+                    <li><b>A deal score</b> once you add the price and miles</li>
+                </ul>
+                <a href="#pricing" class="lp-btn lp-btn-primary">See prices</a>
+            </div>
+            <div class="lp-inside-phone" data-reveal style="--d:.15s" aria-label="Part of the full report for the 2014 Ford Focus">
+                <div class="lp-inside-top">2014 Ford Focus <span>Full report</span></div>
+                <div class="lp-inside-card">
+                    <div class="lp-inside-h">What 2014 Focus owners report</div>
+                    <div class="lp-inside-row"><div><b>Transmission slipping / rough shifting</b><i>Recall issued</i></div><span>1,468 reports</span></div>
+                    <p class="lp-inside-tip">Test drive from a stop several times; feel for slipping, hesitation or hard shifts, and ask for transmission service records.</p>
+                    <div class="lp-inside-row"><div><b>Stalling / loss of power</b><i>Recall issued</i></div><span>659 reports</span></div>
+                    <div class="lp-inside-row"><div><b>Power steering failure</b><i>Recall issued</i></div><span>241 reports</span></div>
+                    <div class="lp-inside-row"><div><b>Doors, locks &amp; liftgate</b><i>Recall issued</i></div><span>217 reports</span></div>
+                </div>
+                <div class="lp-inside-card">
+                    <div class="lp-inside-h">When problems show up</div>
+                    <p>Transmission complaints typically come in around <b>41k miles</b>, and half fall between <b>12k and 80k</b>.</p>
+                    <div class="lp-inside-bar" aria-hidden="true"><i style="left:8%;width:46%"></i><em style="left:27%"></em></div>
+                    <small>From 1,149 NHTSA complaints that give a mileage.</small>
+                </div>
+                <div class="lp-inside-card lp-inside-recalls">
+                    <div class="lp-inside-h">Safety &amp; recalls</div>
+                    <p><b>12 recalls</b> issued for the 2014 Ford Focus, each with what it fixes and how to check the VIN.</p>
+                </div>
+            </div>
+        </div>
+        <p class="lp-inside-note">From the real full report for this model year. Grades and counts are for the model year, not a specific car.</p>
+    </section>
+
     <!-- Pricing (paywall_view fires once when it scrolls into view) -->
     <section id="pricing" class="lp-section lp-pricing">
         <div class="lp-wrap">
@@ -1772,8 +1832,8 @@
             </div>
 
             <div id="login-prompt" class="lp-login-prompt" style="display: none;">
-                <span>Sign in or create a free account to buy credits.</span>
-                <button class="lp-btn lp-btn-dark" onclick="document.getElementById('login-modal').style.display = 'flex'">Log in / Sign up</button>
+                <span>No account needed to buy. You can save your purchase to a free account afterward.</span>
+                <button class="lp-btn lp-btn-dark" onclick="document.getElementById('login-modal').style.display = 'flex'">Already have an account? Log in</button>
             </div>
         </div>
     </section>
@@ -2170,13 +2230,17 @@
 
         // Purchase bundle function
         window.purchaseBundle = async function(bundleType) {
-    window.gmcTrack('select_plan', Object.assign({ item_id: bundleType, signed_in: auth.currentUser ? 'yes' : 'no' }, planParams(bundleType)));
+    // Signed out: no sign-up before paying. The phone app checks out with a hidden guest
+    // account (Dec 2026), so hand off to it; it tracks select_plan itself, so not here too.
+    if (!auth.currentUser) {
+        window.gmcTrack('home_plan_handoff', { item_id: bundleType });
+        await new Promise(r => setTimeout(r, 200)); // let the event leave before the page does
+        window.location.href = '/phone.html?buy=' + encodeURIComponent(bundleType) + '&src=home_pricing';
+        return;
+    }
+    window.gmcTrack('select_plan', Object.assign({ item_id: bundleType, signed_in: 'yes' }, planParams(bundleType)));
     try {
         const user = auth.currentUser;
-        if (!user) {
-            document.getElementById('login-modal').style.display = 'flex';
-            return;
-        }
 
         console.log('Starting purchase for bundle:', bundleType);
 
@@ -2758,11 +2822,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (creditStatus) creditStatus.style.display = 'none';
                 if (loginPrompt) loginPrompt.style.display = 'block';
                 
+                // Buttons keep their own labels: buying needs no account (purchaseBundle)
                 purchaseButtons.forEach(btn => {
-                    if (!btn.dataset.label) btn.dataset.label = btn.textContent.trim();
+                    if (btn.dataset.label) btn.textContent = btn.dataset.label;
                     btn.disabled = false;
                     btn.style.opacity = '1';
-                    btn.textContent = 'Sign in to buy';
                 });
                 
                 if (userDashboard) userDashboard.style.display = 'none';

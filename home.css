@@ -413,3 +413,44 @@ body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Robo
   .lp-plan .purchase-btn { height: 42px; font-size: 14px; }
   .lp-plan-badge { font-size: 10.5px; padding: 3px 9px; top: -10px; }
 }
+
+/* What the $6.99 report shows (#inside) */
+.lp-inside-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+.lp-inside h2 { margin: 0 0 14px; }
+.lp-inside-grid > div > p { font-size: 17px; line-height: 1.6; color: var(--lp-muted); margin: 0 0 18px; }
+.lp-inside-list { list-style: none; padding: 0; margin: 0 0 26px; display: grid; gap: 10px; }
+.lp-inside-list li { position: relative; padding-left: 28px; font-size: 15.5px; line-height: 1.5; color: var(--lp-text); }
+.lp-inside-list li::before { content: ""; position: absolute; left: 0; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--lp-good-bg); box-shadow: inset 0 0 0 5px var(--lp-good-bg), inset 0 0 0 16px var(--lp-good); }
+.lp-inside-phone { background: #F1F5F9; border-radius: 28px; padding: 16px; max-width: 400px; margin: 0 auto; width: 100%; box-shadow: 0 24px 60px rgba(15,23,42,.14), 0 0 0 1px var(--lp-line); display: grid; gap: 12px; }
+.lp-inside-top { font-weight: 800; font-size: 17px; color: var(--lp-ink); display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; }
+.lp-inside-top span { font-size: 11px; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; color: var(--lp-accent); background: #EEF2FF; padding: 4px 9px; border-radius: 999px; }
+.lp-inside-card { background: #fff; border-radius: 16px; padding: 14px 15px; border: 1px solid var(--lp-line); }
+.lp-inside-card p { font-size: 13.5px; line-height: 1.5; margin: 0 0 8px; color: var(--lp-text); }
+.lp-inside-card small { font-size: 11.5px; color: var(--lp-muted); }
+.lp-inside-h { font-weight: 800; font-size: 14.5px; color: var(--lp-ink); margin-bottom: 8px; }
+.lp-inside-row { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--lp-line); }
+.lp-inside-row b { font-size: 13.5px; color: var(--lp-text); display: block; }
+.lp-inside-row i { font-style: normal; font-size: 10.5px; font-weight: 700; color: #1D4ED8; background: #DBEAFE; padding: 2px 7px; border-radius: 999px; display: inline-block; margin-top: 4px; }
+.lp-inside-row span { font-size: 12.5px; color: var(--lp-muted); white-space: nowrap; }
+.lp-inside-tip { font-size: 12.5px !important; color: var(--lp-muted) !important; margin: -2px 0 6px !important; }
+.lp-inside-bar { position: relative; height: 8px; border-radius: 999px; background: #E2E8F0; margin: 4px 0 8px; }
+.lp-inside-bar i { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: #FDBA74; }
+.lp-inside-bar em { position: absolute; top: -3px; width: 4px; height: 14px; border-radius: 2px; background: #C2410C; }
+.lp-inside-recalls p { margin: 0; }
+.lp-inside-note { text-align: center; font-size: 13px; color: var(--lp-muted); margin: 28px auto 0; max-width: 680px; padding: 0 20px; }
+@media (max-width: 980px) {
+  .lp-inside-grid { grid-template-columns: 1fr; gap: 36px; }
+}
+
+/* Why I built this (#why) */
+.lp-founder-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+.lp-founder-photo { margin: 0; }
+.lp-founder-photo img { display: block; width: 100%; height: auto; border-radius: 20px; box-shadow: 0 24px 60px rgba(15,23,42,.16); }
+.lp-founder-photo figcaption { font-size: 13px; color: var(--lp-muted); margin-top: 10px; text-align: center; }
+.lp-founder h2 { margin: 0 0 16px; }
+.lp-founder-grid p { font-size: 17px; line-height: 1.65; color: var(--lp-text); margin: 0 0 14px; }
+.lp-founder-sign { margin-top: 20px; font-weight: 800; font-size: 18px; color: var(--lp-ink); }
+.lp-founder-sign span { display: block; font-weight: 600; font-size: 13.5px; color: var(--lp-muted); margin-top: 2px; }
+@media (max-width: 980px) {
+  .lp-founder-grid { grid-template-columns: 1fr; gap: 28px; }
+}
