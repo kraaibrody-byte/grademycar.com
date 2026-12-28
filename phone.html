@@ -3922,6 +3922,7 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
     const v=currentVehicle;
     if(v) localStorage.setItem('gmc_resume',JSON.stringify({year:v.year,make:v.make,model:v.model,
       mileage:document.getElementById('premMileage').value||'',price:document.getElementById('premPrice').value||'',t:Date.now()}));
+    else localStorage.removeItem('gmc_resume'); // or a car from an abandoned checkout comes back
   }catch(e){}
   try{
     // GA's ids for this browser ride along in the Stripe session, so the webhook can
@@ -3984,10 +3985,15 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
       if(resume.mileage) document.getElementById('premMileage').value=resume.mileage;
       if(resume.price) document.getElementById('premPrice').value=resume.price;
       packShown=''; renderPack();
-      // What they paid for is below the grades, under the fold on a phone
-      // (not on desktop, where it already sits beside the grades)
-      const box=document.getElementById('premiumUnlockSection');
-      if(paid && box.getBoundingClientRect().top>window.innerHeight*0.7) box.scrollIntoView({block:'start'});
+      // What they paid for is below the grades, under the fold on a phone: scroll unless the
+      // Unlock button is already clear of the bottom bar (on desktop it sits beside the grades)
+      const btn=document.getElementById('unlockBtn');
+      const bar=[...document.querySelectorAll('.nav')].find(n=>n.offsetHeight);
+      const hidden=()=>btn.offsetHeight && btn.getBoundingClientRect().bottom>(bar?bar.getBoundingClientRect().top:window.innerHeight);
+      if(paid && hidden()){
+        document.getElementById('premiumUnlockSection').scrollIntoView({block:'start'});
+        if(hidden()) btn.scrollIntoView({block:'center'}); // very short screens
+      }
     }
   });
 })();
