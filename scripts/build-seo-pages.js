@@ -495,6 +495,10 @@ function yearPage(car, x, cars) {
   const v = verdict(x.o);
   const top = headlineIssue(parseIssues(x.i));
   const risk = riskFor(x);
+  // What the $ report adds beyond the free screen and preview, only what this year has data for
+  const paid = [!risk && top && 'every reported problem with what to check', 'a deal score',
+    car.life?.avgLifespan && 'estimated miles remaining', risk && 'how this mileage compares with when owners report problems'].filter(Boolean);
+  const paidAdds = `${paid.slice(0, -1).join(', ')}${paid.length > 1 ? ' and ' : ''}${paid[paid.length - 1]}`;
 
   // Where this year sits among the model's other years
   const better = solid.filter(z => score(z.o) > score(x.o)).length;
@@ -579,7 +583,7 @@ function yearPage(car, x, cars) {
       <label>Mileage (optional) <input type="number" name="miles" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 85000"></label>
       <button type="submit">Check this ${esc(car.modelName)}</button>
     </form>
-    <p>Enter its mileage above to see where it falls against the miles owners report problems, what to ask the seller, a deal score and estimated miles remaining. Your first full report is free.</p>
+    <p>Enter its mileage above, then see ${top ? 'its grades and top reported problem' : 'its grades'} free, plus recall info in your first free preview. The paid full report adds ${paidAdds}.</p>
     <p class="note">On a computer? The free <a href="${STORE}" rel="noopener">Chrome extension</a> adds the grade to listings on CarGurus, AutoTrader, Cars.com, CarMax and Edmunds.</p>
   </section>
   </div>
