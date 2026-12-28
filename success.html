@@ -117,11 +117,17 @@
     <div class="success-container">
         <div class="success-icon">🎉</div>
         <h1 class="success-title">Payment Successful!</h1>
-        <p class="success-message">
+        <p class="success-message" id="success-message">
             Thank you for your purchase! Your credits are being added to your account.
         </p>
-        
-        <div class="details">
+
+        <div class="success-message" id="other-browser" style="display:none">
+            <p>This browser can't see your purchase. If you just paid, go back to the app or browser where you paid and open GradeMyCar there. Your credits are saved there.</p>
+            <p style="margin-top:1rem">Paid with an existing account? <a href="/?login=required">Sign in</a> to see your credits.</p>
+            <p style="margin-top:1rem">Still don't see them? Email <a href="mailto:support@grademycar.com">support@grademycar.com</a> and include your Stripe receipt.</p>
+        </div>
+
+        <div class="details" id="details">
             <div class="details-title">Purchase Details</div>
             <div class="details-item">
                 <span>Bundle:</span>
@@ -186,7 +192,21 @@
         if (sessionId) {
             document.getElementById('session-id').textContent = sessionId;
             onAuthStateChanged(auth, async (user) => {
-                if (!user) { window.location.href = '/?login=required'; return; }
+                if (!user) {
+                    // Guests pay on a hidden anonymous account that only exists in the browser they paid in.
+                    // Nothing is verified here, so don't claim success and don't prefill the session id anywhere.
+                    document.title = 'GradeMyCar';
+                    document.querySelector('.success-icon').style.display = 'none';
+                    document.querySelector('.success-title').textContent = "We can't see your purchase in this browser";
+                    document.getElementById('success-message').style.display = 'none';
+                    document.getElementById('details').style.display = 'none';
+                    document.getElementById('other-browser').style.display = '';
+                    return;
+                }
+                if (user.isAnonymous) {
+                    document.getElementById('success-message').textContent =
+                        'Thank you for your purchase! Your credits are saved in this browser. Create a free account in the app to keep them.';
+                }
                 let res = null;
                 // Stripe marks the session paid before redirecting here; one retry covers a slow network
                 for (let i = 0; i < 2 && !res; i++) {
