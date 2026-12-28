@@ -838,6 +838,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
                 <input id="premPrice" type="number" inputmode="numeric" placeholder="e.g. 18000" class="prem-input">
               </div>
             </div>
+            <div class="prem-desc hidden" id="paidNote" role="status" style="margin-top:14px">Your payment went through. It can take a minute to show up, so please don't pay again. Still missing? Email <a href="mailto:support@grademycar.com">support@grademycar.com</a>.</div>
             <button class="primary" id="unlockBtn" style="margin-top:14px" onclick="unlockPremium()">Unlock Report</button>
             <div id="unlimitedNote" class="hidden" style="text-align:center;font-size:11px;color:var(--green);margin-top:8px;font-weight:600">✓ Unlimited plan active — no credit used</div>
             <button class="buy-link" id="unlockBuyLink" onclick="openBuy()">Checking a few cars? 30 days unlimited · $14.99 ›</button>
@@ -1102,7 +1103,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.26.5';
+const APP_VERSION='2026.12.28';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1753,7 +1754,8 @@ function showPackOffer(){
 function updateCreditsDisplay(){
   setUnlockLabel();
   const chip=document.getElementById('creditsChip');
-  if(!currentUser && !guestPaid()){ chip.classList.add('hidden'); return; }
+  const paid=paidState();
+  if((!currentUser && !guestPaid()) || paid==='waiting' || paid==='overdue'){ chip.classList.add('hidden'); return; }
   if(hasUnlimited){ chip.textContent='∞ Unlimited'; chip.className='credits-chip unlimited'; }
   else if(userCredits!==null){ chip.textContent=`${userCredits} credit${userCredits!==1?'s':''}`; chip.className='credits-chip'+(userCredits<=0?' empty':''); }
   else { chip.classList.add('hidden'); }
@@ -1766,7 +1768,7 @@ function updateHomePrice(){
   const el=document.getElementById('homePrice'), used=homePriceUsed();
   // Don't flash it at account holders while their sign-in loads
   const loading=!authSettled && !!store.get('gmc_has_account');
-  el.classList.toggle('hidden',loading || !!currentUser || guestPaid());
+  el.classList.toggle('hidden',loading || !!currentUser || guestPaid() || !!paidState());
   el.textContent=used?`Full reports from ${PAYWALL_PRICE} ›`:`Free report preview on any car. Full report from ${PAYWALL_PRICE}.`;
   el.style.cursor=used?'pointer':'default';
 }
@@ -1780,14 +1782,15 @@ function updateUnlimitedNote(){
   const note=document.getElementById('unlimitedNote');
   if(payer() && hasUnlimited){ note.classList.remove('hidden'); }
   else { note.classList.add('hidden'); }
-  document.getElementById('unlockBuyLink').classList.toggle('hidden',!!(currentUser&&hasUnlimited) || !currentUser);
+  const paid=!!paidState();
+  document.getElementById('unlockBuyLink').classList.toggle('hidden',!!(currentUser&&hasUnlimited) || !currentUser || paid);
   // Signed out with the free report used: the button shows the price, and there is no
   // free way round it (one free report per browser, with or without an account).
   // A guest who paid has credits, so they're treated like the 1 CREDIT case.
-  const guestUsed=!currentUser && !guestFreeAvailable() && !guestPaid();
-  document.getElementById('freeNote').classList.toggle('hidden',!!currentUser||guestUsed);
+  const guestUsed=!currentUser && !guestFreeAvailable() && !guestPaid() && !paid;
+  document.getElementById('freeNote').classList.toggle('hidden',!!currentUser||guestUsed||paid);
   document.getElementById('freeNote').textContent='Free report preview. No account needed.';
-  document.getElementById('creditBadge').textContent=guestFreeAvailable()?'FREE':guestUsed?PAYWALL_PRICE:'1 CREDIT';
+  document.getElementById('creditBadge').textContent=paid?'PAID':guestFreeAvailable()?'FREE':guestUsed?PAYWALL_PRICE:'1 CREDIT';
   setUnlockLabel();
   renderLockedPreview();
   if(typeof updateBuyBalance==='function') updateBuyBalance();
@@ -1797,7 +1800,24 @@ function updateUnlimitedNote(){
 // One car's report (bundle 'listing'). The 30-day pass (bundle 'pass30') is PASS_PRICE.
 const PAYWALL_PRICE='$6.99';
 const PASS_PRICE='$14.99';
-function outOfCredits(){ return !!currentUser && userCredits===0 && !hasUnlimited; }
+function outOfCredits(){ return !!currentUser && userCredits===0 && !hasUnlimited && !paidState(); }
+// Just back from paying (handleReturn sets justPaid): no free preview or price on the grade
+// until what they bought is used up, or the page is reloaded. '' = not in that state,
+// 'waiting' = credit not there yet, 'overdue' = still not there after 20 s, 'ready' = it's there.
+let justPaid=null;
+function paidState(){
+  if(!justPaid) return '';
+  if(hasUnlimited || userCredits>0){ justPaid.arrived=true; return 'ready'; }
+  if(justPaid.arrived && userCredits===0){ justPaid=null; creditsPendingUntil=0; return ''; }
+  return Date.now()<creditsPendingUntil?'waiting':'overdue';
+}
+async function checkPaidAgain(){
+  const b=document.getElementById('unlockBtn');
+  b.disabled=true; b.textContent='Checking…';
+  await refreshCredits();
+  if(paidState()==='overdue') toast('Not there yet. Try again in a minute.');
+  setUnlockLabel();
+}
 // After paying, the webhook takes a few seconds to add the credits. Until then the
 // button must not send the buyer to checkout a second time.
 let creditsPendingUntil=0;
@@ -1805,6 +1825,13 @@ function creditsPending(){ return !!payer() && !hasUnlimited && !(userCredits>0)
 function setUnlockLabel(){
   const b=document.getElementById('unlockBtn');
   if(!b) return;
+  const paid=paidState();
+  document.getElementById('paidNote').classList.toggle('hidden',paid!=='overdue');
+  if(paid==='waiting'||paid==='overdue'){
+    b.disabled=paid==='waiting';
+    b.textContent=paid==='waiting'?'Adding your credits…':'Check again';
+    return;
+  }
   b.disabled=creditsPending();
   b.textContent=!currentUser?(creditsPending()?'Adding your credits…'
       :guestPaid()?'Unlock full report'
@@ -2254,7 +2281,7 @@ function renderCompareOffer(found){
   const el=document.getElementById('compareOffer');
   const nextCosts=currentUser ? outOfCredits() : (!guestFreeAvailable() && !guestPaid());
   const n=carsSeenCount();
-  const show=found && !showingExample && !compareDismissed && nextCosts && n>=3;
+  const show=found && !showingExample && !compareDismissed && nextCosts && n>=3 && !paidState();
   el.classList.toggle('hidden',!show);
   if(!show) return;
   // Speak to this car (Dec 2026: a shopper scrolled past the generic card 12 times without a tap)
@@ -2273,7 +2300,7 @@ function onGradeShown(found){
   signupPromptHome();
   // One offer at a time: when the comparing-cars card shows, the free sign-up is a link in it
   const comparing=!document.getElementById('compareOffer').classList.contains('hidden');
-  const offer=!currentUser && found && !showingExample && !comparing;
+  const offer=!currentUser && found && !showingExample && !comparing && !paidState();
   document.getElementById('signupPrompt').classList.toggle('hidden',!offer);
   if(!offer) return;
   setupSignupForm();
@@ -2901,6 +2928,8 @@ async function unlockPremium(stayAtTop=false){
   if(mileage<0){ toast('Mileage can\'t be negative'); return; }
   if(mileage>1000000){ toast('That mileage looks too high'); return; }
   const hasMileage=mileage>0?'yes':'no';
+  if(paidState()==='waiting'){ toast('Adding your credits, one moment…'); return; }
+  if(paidState()==='overdue'){ checkPaidAgain(); return; }
 
   // Signed-out visitors get their first report without an account (guestFreeAvailable);
   // after that, premium requires an account and the credit is spent server-side
@@ -3041,7 +3070,7 @@ function renderLockedPreview(){
   if(!el) return;
   const costs=currentUser ? outOfCredits() : (!guestFreeAvailable() && !guestPaid());
   const v=currentVehicle;
-  const show=costs && !!v && !showingExample && !!v.rating;
+  const show=costs && !!v && !showingExample && !!v.rating && !paidState();
   el.classList.toggle('hidden',!show);
   desc.classList.toggle('hidden',show);
   if(!show) return;
@@ -3916,8 +3945,10 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
       track('purchase_returned');
       // Stripe webhook can take a few seconds to add the credits
       creditsPendingUntil=Date.now()+20000;
+      justPaid={arrived:false};
       setUnlockLabel();
       [2500,7000,12000,20500].forEach(ms=>setTimeout(refreshCredits,ms));
+      setTimeout(updateCreditsDisplay,20100); // even if the balance check never answers
     }
     if(resume){
       markLookupStart('checkout_return');
@@ -3927,6 +3958,8 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
       if(resume.mileage) document.getElementById('premMileage').value=resume.mileage;
       if(resume.price) document.getElementById('premPrice').value=resume.price;
       packShown=''; renderPack();
+      // What they paid for is below the grades, under the fold on a phone
+      if(paid) document.getElementById('premiumUnlockSection').scrollIntoView({block:'start'});
     }
   });
 })();

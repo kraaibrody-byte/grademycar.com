@@ -259,9 +259,9 @@
                 setText('Payment Successful!', `Thank you for your purchase! ${bought} It can take a few seconds to show up in your account.`);
             } else {
                 const opening = forward ? `Opening ${car ? 'your ' + car : 'the app'}… ` : '';
-                // phone.html reopens the car; the report still needs a tap on Unlock, below the fold
-                const unlock = car ? 'Scroll down there and tap Unlock to see its full report. It\'s already paid for.'
-                    : 'Look up your car, then scroll down and tap Unlock to see its full report. It\'s already paid for.';
+                // phone.html reopens the car at its Unlock button; the report still needs that tap
+                const unlock = car ? 'Tap Unlock there to see its full report. It\'s already paid for.'
+                    : 'Look up your car and tap Unlock to see its full report. It\'s already paid for.';
                 setText('Payment received', `${opening}${unlock}${c === 1 ? '' : ' ' + bought}`);
                 if (car) document.getElementById('return-btn').textContent = 'Continue to my car';
             }
