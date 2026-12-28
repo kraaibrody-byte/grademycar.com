@@ -1114,7 +1114,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.28';
+const APP_VERSION='2026.12.28.2';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -4026,23 +4026,24 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
 })();
 // buy=<bundle> (from iabPayOpenBrowser): opened in Safari/Chrome to pay, so go straight to
 // checkout once sign-in has settled. Without a car (buy screen) handleBuyLink calls this.
-async function startHandoffCheckout(bundle){
+async function startHandoffCheckout(bundle,src){
   if(!BUNDLE_IDS.includes(bundle)) return;
-  // Still in an in-app browser (e.g. the Chrome jump fell back): just show the car
-  if(IN_APP) return;
+  // Still in an in-app browser (e.g. the Chrome jump fell back): just show the car.
+  // From the homepage price cards (src=home_pricing) it's a first tap, so show the pay box.
+  if(IN_APP && src!=='home_pricing') return;
   if(bundle==='pack' && !currentVehicle) return;
   await new Promise(done=>{
     const unsub=auth.onAuthStateChanged(()=>{ done(); setTimeout(()=>unsub()); });
     setTimeout(done,3000);
   });
-  track('iab_handoff_open',{bundle});
+  track('iab_handoff_open',{bundle,src:src||'iab_handoff'});
   purchaseBundle(bundle);
 }
 (function handleBuyLink(){
   const q=new URLSearchParams(location.search);
   if(!q.get('buy') || q.get('year')) return;
   history.replaceState(null,'',location.pathname);
-  startHandoffCheckout(q.get('buy'));
+  startHandoffCheckout(q.get('buy'),q.get('src'));
 })();
 function toast(msg){
   const t=document.getElementById('toast');
