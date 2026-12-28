@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Payment Successful - GradeMyCar</title>
+    <title>GradeMyCar</title>
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -112,7 +112,7 @@
         <div class="success-icon">🎉</div>
         <h1 class="success-title">Confirming your payment…</h1>
         <p class="success-message" id="success-message" role="status">
-            Thank you for your purchase! This takes a few seconds.
+            This takes a few seconds.
         </p>
         <p class="success-note" id="guest-note" style="display:none"></p>
 
@@ -177,14 +177,13 @@
             document.getElementById('success-message').textContent = message;
         }
 
-        // Stripe only sends people here after checkout, but we couldn't check it ourselves
+        // We couldn't check the payment, so don't claim there was one
         function showUnverified() {
             document.querySelector('.success-icon').style.display = 'none';
-            setText('Your payment went through Stripe',
-                "We couldn't load the details here. " +
-                (fromPhone ? 'Go back to the app to open your report.' : 'Go back to GradeMyCar to use your purchase.') +
-                " It can take a minute to show up, so please don't pay again. " +
-                'If it doesn\'t, email support@grademycar.com and include your Stripe receipt.');
+            setText("We couldn't check your payment",
+                "If you just paid, it can take a minute to show up, so please don't pay again. " +
+                (fromPhone ? 'Go back to the app to check.' : 'Go back to GradeMyCar to check.') +
+                ' Still missing? Email support@grademycar.com and include your Stripe receipt.');
         }
 
         // Covers a Firebase script that never loads or a server call that hangs

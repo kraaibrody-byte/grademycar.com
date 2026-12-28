@@ -520,6 +520,16 @@ select.prem-input{-webkit-appearance:none;appearance:none}
           <div class="switch" onclick="document.getElementById('noCreditsModal').classList.add('hidden')">Not now</div>
         </div>
       </div>
+      <!-- A plan tapped while a purchase may still be on its way (paidState), so nobody pays twice -->
+      <div id="paidHoldModal" class="modal-wrap hidden">
+        <div class="modal">
+          <h2>Checking your account</h2>
+          <p class="sub">If you just paid, it can take a minute to show up, so please don't pay again. Still missing? Email <a href="mailto:support@grademycar.com">support@grademycar.com</a> with your Stripe receipt.</p>
+          <button class="primary" onclick="checkPaidAgain()">Check again</button>
+          <div class="switch" onclick="leavePaidHold()">Didn't pay? See prices</div>
+          <div class="switch" onclick="document.getElementById('paidHoldModal').classList.add('hidden')">Not now</div>
+        </div>
+      </div>
       <!-- Inside Instagram/TikTok, before checkout: Apple Pay / Google Pay don't work there, and
            0 of 4 in-app checkouts were paid vs 1 of 3 in a real browser (Dec 2026). iabPayPrompt -->
       <div id="iabPayModal" class="modal-wrap hidden" onclick="if(event.target===this)iabPayClose()">
@@ -838,7 +848,8 @@ select.prem-input{-webkit-appearance:none;appearance:none}
                 <input id="premPrice" type="number" inputmode="numeric" placeholder="e.g. 18000" class="prem-input">
               </div>
             </div>
-            <div class="prem-desc hidden" id="paidNote" role="status" style="margin-top:14px">Your payment went through. It can take a minute to show up, so please don't pay again. Still missing? Email <a href="mailto:support@grademycar.com">support@grademycar.com</a>.</div>
+            <div class="prem-desc hidden" id="paidNote" role="status" style="margin-top:14px">If you just paid, it can take a minute to show up, so please don't pay again. Still missing? Email <a href="mailto:support@grademycar.com">support@grademycar.com</a> with your Stripe receipt.
+              <button class="buy-link" onclick="leavePaidHold()">Didn't pay? See prices</button></div>
             <button class="primary" id="unlockBtn" style="margin-top:14px" onclick="unlockPremium()">Unlock Report</button>
             <div id="unlimitedNote" class="hidden" style="text-align:center;font-size:11px;color:var(--green);margin-top:8px;font-weight:600">✓ Unlimited plan active — no credit used</div>
             <button class="buy-link" id="unlockBuyLink" onclick="openBuy()">Checking a few cars? 30 days unlimited · $14.99 ›</button>
@@ -1754,8 +1765,7 @@ function showPackOffer(){
 function updateCreditsDisplay(){
   setUnlockLabel();
   const chip=document.getElementById('creditsChip');
-  const paid=paidState();
-  if((!currentUser && !guestPaid()) || paid==='waiting' || paid==='overdue'){ chip.classList.add('hidden'); return; }
+  if((!currentUser && !guestPaid()) || paidHeld()){ chip.classList.add('hidden'); return; }
   if(hasUnlimited){ chip.textContent='∞ Unlimited'; chip.className='credits-chip unlimited'; }
   else if(userCredits!==null){ chip.textContent=`${userCredits} credit${userCredits!==1?'s':''}`; chip.className='credits-chip'+(userCredits<=0?' empty':''); }
   else { chip.classList.add('hidden'); }
@@ -1790,7 +1800,8 @@ function updateUnlimitedNote(){
   const guestUsed=!currentUser && !guestFreeAvailable() && !guestPaid() && !paid;
   document.getElementById('freeNote').classList.toggle('hidden',!!currentUser||guestUsed||paid);
   document.getElementById('freeNote').textContent='Free report preview. No account needed.';
-  document.getElementById('creditBadge').textContent=paid?'PAID':guestFreeAvailable()?'FREE':guestUsed?PAYWALL_PRICE:'1 CREDIT';
+  document.getElementById('creditBadge').classList.toggle('hidden',paidHeld());
+  document.getElementById('creditBadge').textContent=paidState()==='ready'?'PAID':guestFreeAvailable()?'FREE':guestUsed?PAYWALL_PRICE:'1 CREDIT';
   setUnlockLabel();
   renderLockedPreview();
   if(typeof updateBuyBalance==='function') updateBuyBalance();
@@ -1801,8 +1812,8 @@ function updateUnlimitedNote(){
 const PAYWALL_PRICE='$6.99';
 const PASS_PRICE='$14.99';
 function outOfCredits(){ return !!currentUser && userCredits===0 && !hasUnlimited && !paidState(); }
-// Just back from paying (handleReturn sets justPaid): no free preview or price on the grade
-// until what they bought is used up, or the page is reloaded. '' = not in that state,
+// Back from the success page (handleReturn sets justPaid; they may or may not have paid): no free
+// preview, price or checkout until a credit shows up and is used, they say they didn't pay, or a reload. '' = not in that state,
 // 'waiting' = credit not there yet, 'overdue' = still not there after 20 s, 'ready' = it's there.
 let justPaid=null;
 function paidState(){
@@ -1815,8 +1826,21 @@ async function checkPaidAgain(){
   const b=document.getElementById('unlockBtn');
   b.disabled=true; b.textContent='Checking…';
   await refreshCredits();
-  if(paidState()==='overdue') toast('Not there yet. Try again in a minute.');
+  if(paidState()==='overdue') toast('Nothing yet. Try again in a minute.');
   setUnlockLabel();
+}
+// The credit isn't there (yet, or at all)
+function paidHeld(){ const p=paidState(); return p==='waiting'||p==='overdue'; }
+// "Didn't pay?": back to normal prices
+function leavePaidHold(){
+  justPaid=null; creditsPendingUntil=0;
+  updateCreditsDisplay();
+  updateUnlimitedNote();
+  if(currentVehicle){
+    onGradeShown(!!(currentVehicle.rating?.overall||currentVehicle.rating?.tooNew));
+    renderRiskTeaser();
+  }
+  openBuy();
 }
 // After paying, the webhook takes a few seconds to add the credits. Until then the
 // button must not send the buyer to checkout a second time.
@@ -1827,17 +1851,18 @@ function setUnlockLabel(){
   if(!b) return;
   const paid=paidState();
   document.getElementById('paidNote').classList.toggle('hidden',paid!=='overdue');
+  if(!paidHeld()) document.getElementById('paidHoldModal').classList.add('hidden');
   if(paid==='waiting'||paid==='overdue'){
     b.disabled=paid==='waiting';
-    b.textContent=paid==='waiting'?'Adding your credits…':'Check again';
+    b.textContent=paid==='waiting'?'Checking your account…':'Check again';
     return;
   }
   b.disabled=creditsPending();
-  b.textContent=!currentUser?(creditsPending()?'Adding your credits…'
+  b.textContent=!currentUser?(creditsPending()?'Checking your account…'
       :guestPaid()?'Unlock full report'
       :guestFreeAvailable()?(FREE_PREVIEW?'See the free report':'Unlock Free Report')
       :`Unlock this report · ${PAYWALL_PRICE}`)
-    :creditsPending()?'Adding your credits…'
+    :creditsPending()?'Checking your account…'
     :outOfCredits()?`Unlock this report · ${PAYWALL_PRICE}`
     :'Unlock Report';
 }
@@ -2928,7 +2953,7 @@ async function unlockPremium(stayAtTop=false){
   if(mileage<0){ toast('Mileage can\'t be negative'); return; }
   if(mileage>1000000){ toast('That mileage looks too high'); return; }
   const hasMileage=mileage>0?'yes':'no';
-  if(paidState()==='waiting'){ toast('Adding your credits, one moment…'); return; }
+  if(paidState()==='waiting'){ toast('Checking your account, one moment…'); return; }
   if(paidState()==='overdue'){ checkPaidAgain(); return; }
 
   // Signed-out visitors get their first report without an account (guestFreeAvailable);
@@ -2937,7 +2962,7 @@ async function unlockPremium(stayAtTop=false){
   // but uses the free report first
   // With the preview, a guest who paid spends the credit even on the car they previewed
   const guest=!currentUser && (FREE_PREVIEW ? !guestPaid() : (guestFreeAvailable() || !guestPaid()));
-  if(guest && creditsPending()){ toast('Adding your credits, one moment…'); return; }
+  if(guest && creditsPending()){ toast('Checking your account, one moment…'); return; }
   // Free report already used: the button shows the price, so go to checkout for this one car.
   // purchaseBundle opens checkout straight away (anonymous guest account, no sign-up).
   if(guest && !guestFreeAvailable()){
@@ -2956,7 +2981,7 @@ async function unlockPremium(stayAtTop=false){
     if(!updatingReport) track('unlock_attempt',{make,model,year:String(year),guest:true,has_mileage:hasMileage});
     if(!updatingReport) track('unlock_report',{make,model,year:String(year),guest:true,unlimited:false,credit_spent:false,has_price:price>0,has_mileage:hasMileage,preview:FREE_PREVIEW?'yes':'no'});
   }else{
-    if(creditsPending()){ toast('Adding your credits, one moment…'); return; }
+    if(creditsPending()){ toast('Checking your account, one moment…'); return; }
     if(outOfCredits()){
       if(checkoutBusy) return;
       track('unlock_attempt',{make,model,year:String(year),out_of_credits:true});
@@ -3861,6 +3886,7 @@ function iabPayOpenBrowser(){
 }
 async function purchaseBundle(bundleType, srcBtn, cardHere){
   if(checkoutBusy) return; // one Stripe session per tap
+  if(paidHeld()){ document.getElementById('paidHoldModal').classList.remove('hidden'); return; }
   if(IN_APP && !cardHere){ iabPayPrompt(bundleType,srcBtn); return; }
   // The pack is for one car, so the server needs to know which
   const packCar=bundleType==='pack'?currentVehicle:null;
@@ -3941,7 +3967,7 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
     if(!u) return;
     if(paid){
       packJustPaid=true;
-      toast('Purchase complete, updating your account…');
+      toast('If you just paid, updating your account…');
       track('purchase_returned');
       // Stripe webhook can take a few seconds to add the credits
       creditsPendingUntil=Date.now()+20000;
@@ -3959,7 +3985,9 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
       if(resume.price) document.getElementById('premPrice').value=resume.price;
       packShown=''; renderPack();
       // What they paid for is below the grades, under the fold on a phone
-      if(paid) document.getElementById('premiumUnlockSection').scrollIntoView({block:'start'});
+      // (not on desktop, where it already sits beside the grades)
+      const box=document.getElementById('premiumUnlockSection');
+      if(paid && box.getBoundingClientRect().top>window.innerHeight*0.7) box.scrollIntoView({block:'start'});
     }
   });
 })();
