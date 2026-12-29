@@ -124,6 +124,9 @@ h1{font-size:32px;line-height:1.05;margin:8px 0 9px;letter-spacing:-1.5px;color:
 .locked-prev li::before{content:"🔒";font-size:12px;line-height:1.4;flex:none}
 .locked-prev .lp-head{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748B;background:none;border:0;padding:0 0 2px}
 .locked-prev .lp-head::before{content:none}
+.locked-prev .lp-rows{display:block;background:none;border:0;padding:0}
+.locked-prev .lp-rows::before{content:none}
+.locked-prev .lp-rows .lr-list{margin:0 0 4px}
 .report-lock .rl-head{display:block;font-size:15px;margin-bottom:10px}
 .lr-list{border:1px solid #E2E8F0;border-radius:12px;padding:10px 11px 8px;margin:0 0 10px;background:#fff}
 .lr-cap{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#64748B;margin-bottom:6px}
@@ -828,7 +831,7 @@ select.prem-input{-webkit-appearance:none;appearance:none}
           <!-- Premium unlock form -->
           <div class="res-card" id="premiumUnlockSection">
             <div class="prem-header">
-              <strong style="font-size:14px">Unlock Premium Report</strong>
+              <strong style="font-size:14px" id="premTitle">Unlock Premium Report</strong>
               <span class="credit-badge" id="creditBadge">1 CREDIT</span>
             </div>
             <!-- Preview of the report's "When problems show up" card (renderRiskTeaser) -->
@@ -836,7 +839,9 @@ select.prem-input{-webkit-appearance:none;appearance:none}
             <ul class="locked-prev hidden" id="lockedPreview"></ul>
             <div class="prem-desc" id="premDesc">See every problem owners report for this model year and what to check before you buy, plus estimated miles remaining, a deal score, and full NHTSA safety &amp; recall data.</div>
             <div class="free-note hidden" id="freeNote">Free report preview. No account needed.</div>
-            <div class="prem-inputs">
+            <!-- SIMPLE_RESULT: the optional boxes fold behind this link so the card has one clear button -->
+            <button class="buy-link hidden" id="premInputsToggle" style="margin-top:0" onclick="showPremInputs()">Have a car in mind? Add its mileage and price ›</button>
+            <div class="prem-inputs" id="premInputs">
               <div>
                 <div class="prem-field-label">Current Mileage <span style="color:#98A0AE;font-weight:500">(optional)</span></div>
                 <input id="premMileage" type="number" inputmode="numeric" placeholder="e.g. 85000" class="prem-input">
@@ -1110,7 +1115,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.28.2';
+const APP_VERSION='2026.12.29.1';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -2129,6 +2134,31 @@ const GUEST_KEY='gmc_guest_report';
 // (listing) or a pass covers it. Nov 20-Dec 24: 189 people read the free full report and
 // only 9 ever reached the paywall: the one car they cared about was already fully free.
 const FREE_PREVIEW=true;
+// Dec 29 2026: simpler result page. A viewer said the page had "a lot going on but not much
+// popping out", and the grade sat above up to five cards (two buy cards at different prices,
+// the shopping survey, Car Watch, owner ratings) while 0 of ~40 strangers tapped a plan.
+// On: one offer card under the grade (the unlock box), no survey or Car Watch, the optional
+// mileage/price boxes behind a link, and the paid card shows the locked problems with counts.
+// Set to false to get the old page back.
+const SIMPLE_RESULT=true;
+let resultCardTracked=false;
+function showPremInputs(){
+  document.getElementById('premInputs').classList.remove('hidden');
+  document.getElementById('premInputsToggle').classList.add('hidden');
+  document.getElementById('premMileage').focus({preventScroll:true});
+}
+function setupSimpleCard(){
+  if(!SIMPLE_RESULT) return;
+  // A new grade starts folded; addReportDetails unfolds them
+  document.getElementById('premInputs').classList.add('hidden');
+  document.getElementById('premInputsToggle').classList.remove('hidden');
+  const free=!currentUser && guestFreeAvailable();
+  document.getElementById('premTitle').textContent=free?'Free report on this car':'Full report on this car';
+  // The free report is a preview (FREE_PREVIEW), so say what it has rather than the full list
+  const d=document.getElementById('premDesc');
+  if(!d.dataset.full) d.dataset.full=d.textContent;
+  d.textContent=free&&FREE_PREVIEW?`Free: ${previewPerks().map(t=>t.charAt(0).toLowerCase()+t.slice(1)).join(', plus ')}.`:d.dataset.full;
+}
 let previewMode=false;
 // One free report per browser: an account made after the guest report was used starts at 0 credits
 // No free report for signing up (Dec 26 2026): it gave away the $6.99 unlock for an email.
@@ -2159,6 +2189,7 @@ function addReportDetails(){
   document.getElementById('premiumResults').classList.add('hidden');
   document.getElementById('signupPrompt').classList.add('hidden');
   document.getElementById('premiumUnlockSection').classList.remove('hidden');
+  if(SIMPLE_RESULT){ document.getElementById('premInputs').classList.remove('hidden'); document.getElementById('premInputsToggle').classList.add('hidden'); }
   document.getElementById('unlockBtn').textContent='Update my report';
   const m=document.getElementById('premMileage');
   m.scrollIntoView({block:'center'});
@@ -2262,7 +2293,8 @@ function renderCompareOffer(found){
   const el=document.getElementById('compareOffer');
   const nextCosts=currentUser ? outOfCredits() : (!guestFreeAvailable() && !guestPaid());
   const n=carsSeenCount();
-  const show=found && !showingExample && !compareDismissed && nextCosts && n>=3;
+  // SIMPLE_RESULT: the unlock box is the one offer; the 30-day pass is the link under its button
+  const show=!SIMPLE_RESULT && found && !showingExample && !compareDismissed && nextCosts && n>=3;
   el.classList.toggle('hidden',!show);
   if(!show) return;
   // Speak to this car (Dec 2026: a shopper scrolled past the generic card 12 times without a tap)
@@ -2281,7 +2313,9 @@ function onGradeShown(found){
   signupPromptHome();
   // One offer at a time: when the comparing-cars card shows, the free sign-up is a link in it
   const comparing=!document.getElementById('compareOffer').classList.contains('hidden');
-  const offer=!currentUser && found && !showingExample && !comparing;
+  // SIMPLE_RESULT: the unlock box already opens the free report or checkout, so this card
+  // only stays for a guest who paid and should save the credits to an account
+  const offer=!currentUser && found && !showingExample && !comparing && (!SIMPLE_RESULT || (guestPaid() && !guestFreeAvailable()));
   document.getElementById('signupPrompt').classList.toggle('hidden',!offer);
   if(!offer) return;
   setupSignupForm();
@@ -2724,6 +2758,8 @@ async function checkGrade(){
     document.getElementById('premiumUnlockSection').classList.toggle('hidden',!!rating?.ungraded);
     document.getElementById('premMileage').value='';
     document.getElementById('premPrice').value='';
+    resultCardTracked=false;
+    setupSimpleCard();
     updateUnlimitedNote();
 
     show('results');
@@ -2736,8 +2772,10 @@ async function checkGrade(){
     renderRiskTeaser();
     renderLockedPreview();
     renderOwnerCard();
-    renderCarWatch();
-    renderIntent();
+    if(SIMPLE_RESULT){
+      document.getElementById('carWatchCard').classList.add('hidden');
+      document.getElementById('intentCard').classList.add('hidden');
+    } else { renderCarWatch(); renderIntent(); }
     lookupStarted=false; lookupMethod=null; // the next lookup counts as a new start
   }catch(err){
     console.error('[GMC] checkGrade error:',err);
@@ -3071,8 +3109,16 @@ function renderLockedPreview(){
   // The risk teaser right above already covers "when it usually starts"
   const teaser=!document.getElementById('riskTeaser').classList.contains('hidden');
   const risk=riskIssue(v.rating);
-  const perks=carPerks().filter(t=>!(teaser && risk && t.startsWith(`When ${risk.label.toLowerCase()}`)));
-  el.innerHTML='<li class="lp-head">In the full report on this car</li>'+perks.map(t=>`<li>${esc(t)}</li>`).join('');
+  let perks=carPerks().filter(t=>!(teaser && risk && t.startsWith(`When ${risk.label.toLowerCase()}`)));
+  // SIMPLE_RESULT: show how much is locked (real report counts, names blurred), as the report
+  // lock does, instead of the "N more reported problems" line
+  const rows=SIMPLE_RESULT?lockedRowsHtml():'';
+  if(rows) perks=perks.filter(t=>!/ more reported problem/.test(t));
+  el.innerHTML=(rows?`<li class="lp-rows">${rows}</li>`:'')+`<li class="lp-head">${rows?'Also in the full report':'In the full report on this car'}</li>`+perks.map(t=>`<li>${esc(t)}</li>`).join('');
+  if(SIMPLE_RESULT && !resultCardTracked){
+    resultCardTracked=true;
+    track('paywall_view',Object.assign({source:'result_card',signed_in:currentUser?'yes':'no',locked_rows:rows?'yes':'no'},gradeParams()));
+  }
 }
 // Free preview of that card in the unlock box: the range is shown, where this car
 // falls is what the report adds (its mileage goes in the box right below)
