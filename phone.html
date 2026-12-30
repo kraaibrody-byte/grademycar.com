@@ -1115,7 +1115,7 @@ if(USE_EMU){
 }
 // Bump on every release, and set the same value in /version.json. Shown at the
 // bottom of the More menu and sent with app_open.
-const APP_VERSION='2026.12.29.1';
+const APP_VERSION='2026.12.30.1';
 
 // Home Screen apps on iPhone keep serving an old copy of this page. On each open,
 // compare with /version.json (never cached) and reload onto the new copy if behind.
@@ -1684,6 +1684,7 @@ async function refreshCredits(){
     userCredits=null; hasUnlimited=false;
   }
   loadPacks(); // not awaited: credits shouldn't wait on it
+  loadUnlocked();
   updateCreditsDisplay();
   updateUnlimitedNote();
 }
@@ -1720,6 +1721,26 @@ async function loadPacks(){
   renderPack();
 }
 function hasPack(v){ const u=payer(); return !!(u && packsUid===u.uid && v && packs[GMCPack.carKey(v)]); }
+// Cars this account already unlocked (users/{uid}/reports, written by useReportCredit; a guest's
+// move over with claimGuestCredits). Reopening one is free: on Dec 30 2026 a buyer who paid for a
+// 2020 Rogue, then signed up by rating it, was asked to pay again and gave up.
+let unlockedCars=new Set(), unlockedUid=null;
+const unlockKey=(year,make,model)=>[year,make,model].map(x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'')).join('|');
+async function loadUnlocked(){
+  const u=payer();
+  if(!u) return;
+  try{
+    const snap=await rtdb.ref(`users/${u.uid}/reports`).once('value');
+    const s=new Set();
+    snap.forEach(c=>{ const vi=c.val()?.vehicleInfo; if(vi) s.add(unlockKey(vi.year,vi.make,vi.model)); });
+    unlockedCars=s; unlockedUid=u.uid;
+  }catch(e){ console.warn('[GMC] loading unlocked reports failed',e); }
+  setUnlockLabel();
+}
+function alreadyUnlocked(v){
+  const u=payer();
+  return !!(u && unlockedUid===u.uid && v && unlockedCars.has(unlockKey(v.year,displayMake(v.make),displayModel(v.model))));
+}
 function packData(){
   const v=currentVehicle;
   return GMCPack.build({name:vehicleName(v),rating:v.rating,mileage:document.getElementById('premMileage').value});
@@ -1819,6 +1840,13 @@ function setUnlockLabel(){
   const b=document.getElementById('unlockBtn');
   if(!b) return;
   b.disabled=creditsPending();
+  if(currentVehicle && alreadyUnlocked(currentVehicle)){
+    b.disabled=false; b.textContent='Open my report (already paid)';
+    const t=document.getElementById('premTitle'); if(t && SIMPLE_RESULT) t.textContent='Your report on this car';
+    const lp=document.getElementById('lockedPreview'); if(lp) lp.classList.add('hidden');
+    const cb=document.getElementById('creditBadge'); if(cb) cb.textContent='PAID';
+    return;
+  }
   b.textContent=!currentUser?(creditsPending()?'Adding your credits…'
       :guestPaid()?'Unlock full report'
       :guestFreeAvailable()?(FREE_PREVIEW?'See the free report':'Unlock Free Report')
@@ -2968,7 +2996,9 @@ async function unlockPremium(stayAtTop=false){
   // A guest who paid (anonymous account with credits) spends them like a signed-in user,
   // but uses the free report first
   // With the preview, a guest who paid spends the credit even on the car they previewed
-  const guest=!currentUser && (FREE_PREVIEW ? !guestPaid() : (guestFreeAvailable() || !guestPaid()));
+  // A car this account already unlocked opens again without spending anything
+  const reopen=alreadyUnlocked(currentVehicle);
+  const guest=!reopen && !currentUser && (FREE_PREVIEW ? !guestPaid() : (guestFreeAvailable() || !guestPaid()));
   if(guest && creditsPending()){ toast('Adding your credits, one moment…'); return; }
   // Free report already used: the button shows the price, so go to checkout for this one car.
   // purchaseBundle opens checkout straight away (anonymous guest account, no sign-up).
@@ -2987,6 +3017,8 @@ async function unlockPremium(stayAtTop=false){
     // Adding mileage to a report that's already open isn't a second unlock
     if(!updatingReport) track('unlock_attempt',{make,model,year:String(year),guest:true,has_mileage:hasMileage});
     if(!updatingReport) track('unlock_report',{make,model,year:String(year),guest:true,unlimited:false,credit_spent:false,has_price:price>0,has_mileage:hasMileage,preview:FREE_PREVIEW?'yes':'no'});
+  }else if(reopen){
+    if(!updatingReport) track('unlock_report',{make,model,year:String(year),reopen:true,unlimited:hasUnlimited,credit_spent:false,has_price:price>0,has_mileage:hasMileage});
   }else{
     if(creditsPending()){ toast('Adding your credits, one moment…'); return; }
     if(outOfCredits()){
@@ -3015,6 +3047,8 @@ async function unlockPremium(stayAtTop=false){
       else if(err.code==='functions/failed-precondition'){ userCredits=0; openNoCredits(); track('out_of_credits'); }
       else if(err.code==='functions/unauthenticated'){ toast('Please sign in again'); openAccount('signin','unlock'); }
       else toast('Could not verify credits. Please try again.');
+      // Every failure is logged, so a buyer stuck here shows up in the data (Dec 30 2026)
+      track('unlock_error',{make,model,year:String(year),code:String(err.code||'unknown').slice(0,60),reason:String(err.details?.reason||'').slice(0,40)});
       return;
     }finally{
       unlockBtn.disabled=false; setUnlockLabel();
@@ -3024,6 +3058,7 @@ async function unlockPremium(stayAtTop=false){
     // unlock_report = the server (useReportCredit) accepted the unlock: a credit was spent,
     // or an unlimited plan covered it. It is NOT a purchase and says nothing about money.
     track('unlock_report',{make,model,year:String(year),unlimited:hasUnlimited,credit_spent:!hasUnlimited,has_price:price>0,has_mileage:hasMileage});
+    { const u=payer(); if(u && unlockedUid===u.uid) unlockedCars.add(unlockKey(year,displayMake(make),displayModel(model))); }
     updateCreditsDisplay();
     toast(hasUnlimited?'Unlimited plan: no credit used':`1 credit used, ${userCredits} left`);
   }
@@ -3102,7 +3137,7 @@ function renderLockedPreview(){
   if(!el) return;
   const costs=currentUser ? outOfCredits() : (!guestFreeAvailable() && !guestPaid());
   const v=currentVehicle;
-  const show=costs && !!v && !showingExample && !!v.rating;
+  const show=costs && !!v && !showingExample && !!v.rating && !alreadyUnlocked(v);
   el.classList.toggle('hidden',!show);
   desc.classList.toggle('hidden',show);
   if(!show) return;
@@ -3999,6 +4034,17 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
       if(resume.mileage) document.getElementById('premMileage').value=resume.mileage;
       if(resume.price) document.getElementById('premPrice').value=resume.price;
       packShown=''; renderPack();
+      // Paid: open the report they just bought as soon as the credit lands, instead of making
+      // them find and tap Unlock again (Dec 30 2026: a buyer's first report flashed by unnoticed)
+      if(paid){
+        const ready=()=>hasUnlimited||userCredits>0||alreadyUnlocked(currentVehicle);
+        for(let i=0;i<25 && !ready();i++) await new Promise(r=>setTimeout(r,1000));
+        const closed=document.getElementById('premiumResults').classList.contains('hidden');
+        if(ready() && closed && currentScreen==='results' && !checkoutBusy){
+          track('report_auto_open',{make:currentVehicle.make,model:currentVehicle.model,year:String(currentVehicle.year)});
+          unlockPremium();
+        }
+      }
     }
   });
 })();
