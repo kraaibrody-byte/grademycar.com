@@ -2209,6 +2209,8 @@ function guestFreeAvailable(){
   return !used || used===guestCarKey(currentVehicle);
 }
 function goToGuestReport(source='post_grade'){
+  // From a report=1 link nobody tapped Unlock, so never spend a paid credit (reopening is free)
+  if(source==='home_hero' && guestPaid() && !alreadyUnlocked(currentVehicle)) return;
   track('signup_prompt_click',Object.assign({source,prompt:'guest_teaser'},gradeParams()));
   // One tap: the mileage box is optional, and 16 of the 55 people sent to it never opened
   // the report (Dec 2026). They can add mileage and price from inside the report.
@@ -4098,13 +4100,10 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
     const unsub=auth.onAuthStateChanged(()=>{ done(true); setTimeout(()=>unsub()); });
     setTimeout(()=>done(false),3000);
   });
+  // A guest who paid: load the balance and unlocked cars first, for goToGuestReport's check
+  if(authKnown && guestUser){ await refreshCredits(); await loadUnlocked(); }
   await checkGrade();
-  if(authKnown && currentResult?.grade && guestFreeAvailable()){
-    // For a guest with a paid credit, opening the report spends it: only with their own tap,
-    // unless this car is already unlocked (free to reopen)
-    if(guestUser){ await refreshCredits(); await loadUnlocked(); }
-    if(!guestPaid() || alreadyUnlocked(currentVehicle)) goToGuestReport('home_hero');
-  }
+  if(authKnown && currentResult?.grade && guestFreeAvailable()) goToGuestReport('home_hero');
   startHandoffCheckout(q.get('buy'));
 })();
 // buy=<bundle> (from iabPayOpenBrowser): opened in Safari/Chrome to pay, so go straight to
