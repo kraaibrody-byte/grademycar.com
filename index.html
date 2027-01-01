@@ -2232,13 +2232,16 @@
         window.purchaseBundle = async function(bundleType) {
     // Signed out: no sign-up before paying. The phone app checks out with a hidden guest
     // account (Dec 2026), so hand off to it; it tracks select_plan itself, so not here too.
-    if (!auth.currentUser) {
+    // A browser that has opened that checkout before holds the anonymous account: same case.
+    if (!auth.currentUser || auth.currentUser.isAnonymous) {
         window.gmcTrack('home_plan_handoff', { item_id: bundleType });
         await new Promise(r => setTimeout(r, 200)); // let the event leave before the page does
         window.location.href = '/phone.html?buy=' + encodeURIComponent(bundleType) + '&src=home_pricing';
         return;
     }
     window.gmcTrack('select_plan', Object.assign({ item_id: bundleType, signed_in: 'yes' }, planParams(bundleType)));
+    // A car saved by an abandoned app checkout must not auto-open after this purchase
+    try { localStorage.removeItem('gmc_resume'); } catch (e) {}
     try {
         const user = auth.currentUser;
 

@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GradeMyCar</title>
+    <title>Payment Successful - GradeMyCar</title>
+    <meta name="robots" content="noindex">
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -96,25 +97,30 @@
             color: #6b7280;
         }
         
-        .success-note {
-            margin: -1rem 0 2rem;
-            color: #6b7280;
-            line-height: 1.5;
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
         }
-
-        .details {
-            margin: 2rem 0 0;
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
         }
     </style>
 </head>
 <body>
     <div class="success-container">
         <div class="success-icon">🎉</div>
-        <h1 class="success-title">Confirming your payment…</h1>
-        <p class="success-message" id="success-message" role="status">
-            This takes a few seconds.
+        <h1 class="success-title">Payment Successful!</h1>
+        <p class="success-message" id="success-message">
+            Thank you for your purchase! Your credits are being added to your account.
         </p>
-        <p class="success-note" id="guest-note" style="display:none"></p>
 
         <div class="success-message" id="other-browser" style="display:none">
             <p>This browser can't see your purchase. If you just paid, go back to the app or browser where you paid and open GradeMyCar there. Your credits are saved there.</p>
@@ -122,72 +128,39 @@
             <p style="margin-top:1rem">Still don't see them? Email <a href="mailto:support@grademycar.com">support@grademycar.com</a> and include your Stripe receipt.</p>
         </div>
 
-        <a href="/" class="return-btn" id="return-btn">Return to GradeMyCar</a>
-
-        <div class="details" id="details" style="display:none">
+        <div class="details" id="details">
             <div class="details-title">Purchase Details</div>
             <div class="details-item">
                 <span>Bundle:</span>
-                <span id="bundle-name"></span>
+                <span id="bundle-name">Loading...</span>
             </div>
             <div class="details-item">
-                <span>Full reports:</span>
-                <span id="bundle-credits"></span>
+                <span>Credits:</span>
+                <span id="bundle-credits">Loading<div class="loading"></div></span>
             </div>
             <div class="details-item">
                 <span>Amount:</span>
-                <span id="bundle-amount"></span>
+                <span id="bundle-amount">Loading...</span>
             </div>
             <div class="details-item">
                 <span>Session ID:</span>
-                <span id="session-id"></span>
+                <span id="session-id">Loading...</span>
             </div>
         </div>
+        
+        <a href="/" class="return-btn" id="return-btn">Return to GradeMyCar</a>
     </div>
 
     <script>
-        // Buyers who started checkout in the phone app (phone.html) go back there.
-        // gmc_return is used up on first load, so this tab remembers it for a reload.
-        var sessionId = new URLSearchParams(window.location.search).get('session_id');
-        var fromPhone = false;
+        // Buyers who started checkout in the phone app (phone.html) go back there
         try {
             var r = localStorage.getItem('gmc_return') || '';
-            fromPhone = r.indexOf('phone:') === 0 && Date.now() - Number(r.slice(6)) < 3600000;
+            if (r.indexOf('phone:') === 0 && Date.now() - Number(r.slice(6)) < 3600000) {
+                document.getElementById('return-btn').href = '/phone.html?purchased=1';
+                document.getElementById('return-btn').textContent = 'Back to the App';
+            }
             localStorage.removeItem('gmc_return');
         } catch (e) {}
-        try {
-            if (fromPhone) sessionStorage.setItem('gmc_success_phone', sessionId);
-            else fromPhone = !!sessionId && sessionStorage.getItem('gmc_success_phone') === sessionId;
-        } catch (e) {}
-
-        // Replace, not push: Back from the app must not land here and forward again
-        function goToApp() {
-            try { sessionStorage.setItem('gmc_success_sent', sessionId); } catch (e) {}
-            window.location.replace('/phone.html?purchased=1');
-        }
-        if (fromPhone) {
-            var btn = document.getElementById('return-btn');
-            btn.href = '/phone.html?purchased=1';
-            btn.textContent = 'Back to the App';
-            btn.addEventListener('click', function (e) { e.preventDefault(); goToApp(); });
-        }
-
-        function setText(heading, message) {
-            document.querySelector('.success-title').textContent = heading;
-            document.getElementById('success-message').textContent = message;
-        }
-
-        // We couldn't check the payment, so don't claim there was one
-        function showUnverified() {
-            document.querySelector('.success-icon').style.display = 'none';
-            setText("We couldn't check your payment",
-                "If you just paid, it can take a minute to show up, so please don't pay again. " +
-                (fromPhone ? 'Go back to the app to check.' : 'Go back to GradeMyCar to check.') +
-                ' Still missing? Email support@grademycar.com and include your Stripe receipt.');
-        }
-
-        // Covers a Firebase script that never loads or a server call that hangs
-        var watchdog = sessionId && setTimeout(showUnverified, 15000);
     </script>
 
     <script type="module">
@@ -214,111 +187,43 @@
         // (server side, from the paid checkout.session.completed event), never from this page:
         // a success screen can be reloaded, bookmarked or reached without a payment. See ANALYTICS.md.
 
+        const sessionId = new URLSearchParams(window.location.search).get('session_id');
         const verify = httpsCallable(functions, 'verifyPurchase');
-
-        // Same spelling rules as displayMake / displayModel in phone.html
-        const MAKE_NAMES = { 'bmw': 'BMW', 'gmc': 'GMC', 'mini': 'MINI', 'mclaren': 'McLaren', 'mercedes-benz': 'Mercedes-Benz',
-            'rolls-royce': 'Rolls-Royce', 'alfa romeo': 'Alfa Romeo', 'land rover': 'Land Rover', 'ram': 'RAM' };
-        const MODEL_WORDS = { '4runner': '4Runner', 'fit': 'Fit', 'one': 'One', 'van': 'Van', 'cab': 'Cab', 'max': 'Max', 'ev': 'EV',
-            'del': 'Del', 'sol': 'Sol', 'fjcruiser': 'FJ Cruiser', 'landcruiser': 'Land Cruiser', 'delsol': 'Del Sol', 'bseries': 'B-Series' };
-        const cap = p => p.charAt(0).toUpperCase() + p.slice(1);
-        const capModel = w => MODEL_WORDS[w] ||
-            (w.includes('-') ? w.split('-').map(p => (p.length <= 2 || /^\d/.test(p)) ? p.toUpperCase() : cap(p)).join('-')
-            : (/^[a-z]{1,3}\d/.test(w) || (w.length <= 3 && !/\d/.test(w))) ? w.toUpperCase() : cap(w));
-
-        // The car phone.html will reopen (same 2 hour limit as its handleReturn). It comes from
-        // localStorage, so anything that doesn't look like a car is ignored.
-        function resumeCar() {
-            try {
-                const r = JSON.parse(localStorage.getItem('gmc_resume') || 'null');
-                if (!r || !(Date.now() - r.t < 2 * 3600000)) return '';
-                const ok = v => /^[a-z0-9 .&\/-]{1,30}$/i.test(String(v));
-                if (!/^\d{4}$/.test(String(r.year)) || !ok(r.make) || !ok(r.model)) return '';
-                const make = String(r.make).toLowerCase();
-                return `${r.year} ${MAKE_NAMES[make] || make.split(' ').map(cap).join(' ')} ` +
-                    String(r.model).toLowerCase().split(' ').map(capModel).join(' ');
-            } catch (e) { return ''; }
-        }
-
-        function showPaid(user, res) {
-            const d = res.display;
-            const c = parseInt(d.credits, 10); // -1 = unlimited pass
-            const car = fromPhone ? resumeCar() : '';
-            const bought = c <= 0 ? 'Your pass gives you unlimited full reports while it\'s active.'
-                : c === 1 ? 'You have 1 full report to use.'
-                : c > 1 ? `You have ${c} full reports to use.`
-                : 'Your full reports are being added.';
-
-            let forward = fromPhone;
-            try { forward = forward && sessionStorage.getItem('gmc_success_sent') !== sessionId; } catch (e) {}
-
-            document.title = 'Payment Successful - GradeMyCar';
-            document.querySelector('.success-icon').style.display = '';
-            if (!fromPhone) {
-                setText('Payment Successful!', `Thank you for your purchase! ${bought} It can take a few seconds to show up in your account.`);
-            } else {
-                const opening = forward ? `Opening ${car ? 'your ' + car : 'the app'}… ` : '';
-                // phone.html reopens the car at its Unlock button; the report still needs that tap
-                const unlock = car ? 'Tap Unlock there to see its full report. It\'s already paid for.'
-                    : 'Look up your car and tap Unlock to see its full report. It\'s already paid for.';
-                setText('Payment received', `${opening}${unlock}${c === 1 ? '' : ' ' + bought}`);
-                if (car) document.getElementById('return-btn').textContent = 'Continue to my car';
-            }
-            if (user.isAnonymous) {
-                const note = document.getElementById('guest-note');
-                note.textContent = (c <= 0 ? 'Your pass is saved in this browser.' : 'Your reports are saved in this browser.') +
-                    ` Create a free account in the app to keep ${c <= 0 ? 'it' : 'them'}.`;
-                note.style.display = '';
-            }
-
-            document.getElementById('bundle-amount').textContent =
-                `$${(d.amount_total / 100).toFixed(2)} ${String(d.currency).toUpperCase()}`;
-            document.getElementById('bundle-name').textContent = d.description;
-            document.getElementById('bundle-credits').textContent = c <= 0 ? 'Unlimited Access' : c > 0 ? String(c) : '—';
-            document.getElementById('details').style.display = '';
-
-            if (forward) setTimeout(goToApp, 2500);
-        }
 
         if (sessionId) {
             document.getElementById('session-id').textContent = sessionId;
-            const stop = onAuthStateChanged(auth, async (user) => {
-                stop();
+            onAuthStateChanged(auth, async (user) => {
                 if (!user) {
                     // Guests pay on a hidden anonymous account that only exists in the browser they paid in.
                     // Nothing is verified here, so don't claim success and don't prefill the session id anywhere.
-                    clearTimeout(watchdog);
                     document.title = 'GradeMyCar';
                     document.querySelector('.success-icon').style.display = 'none';
                     document.querySelector('.success-title').textContent = "We can't see your purchase in this browser";
                     document.getElementById('success-message').style.display = 'none';
+                    document.getElementById('details').style.display = 'none';
                     document.getElementById('other-browser').style.display = '';
                     return;
                 }
-                let res = null, error = null;
+                let res = null;
                 // Stripe marks the session paid before redirecting here; one retry covers a slow network
                 for (let i = 0; i < 2 && !res; i++) {
                     try { res = (await verify({ sessionId })).data; }
-                    catch (e) { error = e; console.error('verifyPurchase failed:', e); if (i === 0) await new Promise(r => setTimeout(r, 2000)); }
+                    catch (e) { console.error('verifyPurchase failed:', e); if (i === 0) await new Promise(r => setTimeout(r, 2000)); }
                 }
-                clearTimeout(watchdog);
-                if (!res) {
-                    // The server says this isn't this account's purchase (or isn't one at all)
-                    if (/permission-denied|not-found|invalid-argument/.test(error?.code)) {
-                        document.querySelector('.success-icon').style.display = 'none';
-                        setText("We can't confirm this purchase here",
-                            'If you just paid, open GradeMyCar in the browser or account you paid with. ' +
-                            'Still missing? Email support@grademycar.com and include your Stripe receipt.');
-                    } else showUnverified();
-                    return;
-                }
+                if (!res) return;
                 if (!res.paid) {
-                    document.querySelector('.success-icon').style.display = 'none';
-                    setText('Payment processing…', "Stripe hasn't confirmed this payment yet, so please don't pay again. " +
-                        "If your purchase doesn't show up, email support@grademycar.com and include your Stripe receipt.");
+                    document.querySelector('.success-title').textContent = 'Payment processing…';
                     return;
                 }
-                showPaid(user, res);
+                document.querySelector('.success-title').textContent = 'Payment Successful!';
+                const d = res.display;
+                document.getElementById('bundle-amount').textContent =
+                    `$${(d.amount_total / 100).toFixed(2)} ${String(d.currency).toUpperCase()}`;
+                document.getElementById('bundle-name').textContent = d.description;
+                if (d.credits) {
+                    const c = parseInt(d.credits, 10);
+                    document.getElementById('bundle-credits').textContent = c > 0 ? `${c} credit${c === 1 ? '' : 's'}` : 'Unlimited Access';
+                }
             });
         } else {
             // No session ID, probably accessed directly
