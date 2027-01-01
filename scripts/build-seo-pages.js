@@ -495,6 +495,13 @@ function yearPage(car, x, cars) {
   const v = verdict(x.o);
   const top = headlineIssue(parseIssues(x.i));
   const risk = riskFor(x);
+  // The paid report lists every stored problem; the free preview already shows the first
+  const more = parseIssues(x.i).length > 1;
+  // What the $ report adds beyond the free screen and preview, only what this year has data for
+  const paid = [!risk && more && 'more of the reported problems with what to check',
+    car.life?.avgLifespan && 'estimated miles remaining', risk && 'how this mileage compares with when owners report problems',
+    'a deal score once you add the price'].filter(Boolean);
+  const paidAdds = `${paid.slice(0, -1).join(', ')}${paid.length > 1 ? ' and ' : ''}${paid[paid.length - 1]}`;
 
   // Where this year sits among the model's other years
   const better = solid.filter(z => score(z.o) > score(x.o)).length;
@@ -519,7 +526,7 @@ function yearPage(car, x, cars) {
   };
   const faqs = [
     [`Is the ${name} reliable?`, `${v}. ${summary}`],
-    ...(top ? [[`What problems does the ${name} have?`, `${problemLine.replace(/^Its/, `The ${name}'s`)} The full report covers every problem area for this year and what to check before you buy.`]] : []),
+    ...(top ? [[`What problems does the ${name} have?`, `${problemLine.replace(/^Its/, `The ${name}'s`)}${more ? ' The paid full report adds more of the reported problems, with what to check before you buy.' : ''}`]] : []),
     ...(prev ? [[`Which is more reliable, the ${prev.y} or ${y} ${car.name}?`, vsAnswer(prev)]] : []),
     ...(next ? [[`Which is more reliable, the ${y} or ${next.y} ${car.name}?`, vsAnswer(next)]] : []),
   ];
@@ -571,8 +578,15 @@ function yearPage(car, x, cars) {
   </section>
   <section class="card cta">
     <h2>Looking at a ${esc(name)}?</h2>
-    <p>Enter its mileage to see where it falls against the miles owners report problems, what to ask the seller, a deal score and estimated miles remaining. Your first full report is free.</p>
-    <a class="btn" href="${app}&src=seo_ypage">Check this ${esc(car.modelName)}</a>
+    <form class="picker" action="/phone.html" method="get">
+      <input type="hidden" name="year" value="${y}">
+      <input type="hidden" name="make" value="${esc(car.make)}">
+      <input type="hidden" name="model" value="${esc(car.model)}">
+      <input type="hidden" name="src" value="seo_ypage">
+      <label>Mileage (optional) <input type="number" name="miles" inputmode="numeric" min="0" max="1000000" step="1" placeholder="e.g. 85000"></label>
+      <button type="submit">Check this ${esc(car.modelName)}</button>
+    </form>
+    <p>Enter its mileage above, then see ${top ? 'its grades and top problem' : 'its grades'} free. Without an account, your first free preview adds recalls. The paid full report adds ${paidAdds}.</p>
     <p class="note">On a computer? The free <a href="${STORE}" rel="noopener">Chrome extension</a> adds the grade to listings on CarGurus, AutoTrader, Cars.com, CarMax and Edmunds.</p>
   </section>
   </div>
