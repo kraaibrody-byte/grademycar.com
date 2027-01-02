@@ -205,7 +205,7 @@ h1{font-size:32px;line-height:1.05;margin:8px 0 9px;letter-spacing:-1.5px;color:
 .segment button.active{background:#fff;color:var(--navy);box-shadow:0 1px 5px #0000000b}
 .detailrow{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid #EEF0F4;font-size:12px}.detailrow strong{font-size:12px}
 .hidden{display:none!important}
-.toast{position:absolute;top:13px;left:18px;right:18px;background:#172033;color:#fff;border-radius:14px;padding:11px 14px;font-size:12px;z-index:10;box-shadow:0 10px 25px #0004;transform:translateY(-80px);transition:.25s}.toast.show{transform:translateY(0)}
+.toast{position:absolute;top:13px;left:18px;right:18px;background:#172033;color:#fff;border-radius:14px;padding:11px 14px;font-size:12px;z-index:30;box-shadow:0 10px 25px #0004;transform:translateY(calc(-100% - 60px));transition:.25s}.toast.show{transform:translateY(0)}
 .modal-wrap{position:absolute;inset:0;background:#0B173399;display:flex;align-items:center;justify-content:center;z-index:20;padding:18px}
 .modal{background:#fff;border-radius:20px;padding:22px;width:100%;max-width:340px}
 .modal h2{margin:0 0 4px;font-size:19px;color:var(--navy)}
@@ -1842,10 +1842,11 @@ function outOfCredits(){ return !!currentUser && userCredits===0 && !hasUnlimite
 // button must not send the buyer to checkout a second time.
 let creditsPendingUntil=0;
 function creditsPending(){ return !!payer() && !hasUnlimited && !(userCredits>0) && Date.now()<creditsPendingUntil; }
-// Back from checkout with no credit yet: ask before starting another one, also after a reload or
+// Back from checkout with no credit yet: warn before starting another one, also after a reload or
 // in a new tab. The mark proves no payment. It lasts 15 minutes, or until a credit shows up.
 const PAID_WAIT_KEY='gmc_paid_wait';
-function paidWaiting(){ return Date.now()-Number(store.get(PAID_WAIT_KEY))<15*60000; }
+let paidWarnedAt=0;
+function paidWaiting(){ const age=Date.now()-Number(store.get(PAID_WAIT_KEY)); return age>=0 && age<15*60000; }
 function setUnlockLabel(){
   const b=document.getElementById('unlockBtn');
   if(!b) return;
@@ -2208,9 +2209,17 @@ function guestFreeAvailable(){
   const used=store.get(GUEST_KEY);
   return !used || used===guestCarKey(currentVehicle);
 }
-function goToGuestReport(source='post_grade'){
-  // From a report=1 link nobody tapped Unlock, so never spend a paid credit (reopening is free)
-  if(source==='home_hero' && guestPaid() && !alreadyUnlocked(currentVehicle)) return;
+let guestReads=null; // set for a report=1 link opened by an anonymous account
+async function goToGuestReport(source='post_grade'){
+  // From a report=1 link nobody tapped Unlock, so never spend a paid credit: an anonymous account
+  // needs a known empty balance, or a car it already unlocked (reopening is free)
+  if(source==='home_hero' && guestUser){
+    const car=currentVehicle;
+    await guestReads;
+    // Not if they tapped Unlock or moved on while we waited
+    if(currentVehicle!==car || currentScreen!=='results' || checkoutBusy || document.getElementById('premiumUnlockSection').classList.contains('hidden')) return;
+    if(!(userCredits===0 && !hasUnlimited) && !alreadyUnlocked(car)) return;
+  }
   track('signup_prompt_click',Object.assign({source,prompt:'guest_teaser'},gradeParams()));
   // One tap: the mileage box is optional, and 16 of the 55 people sent to it never opened
   // the report (Dec 2026). They can add mileage and price from inside the report.
@@ -3953,11 +3962,19 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
   if(checkoutBusy) return; // one Stripe session per tap
   // cardHere: they already answered this before the in-app pay box
   if(!cardHere && paidWaiting()){
+    if(Date.now()-paidWarnedAt<1500) return; // the rest of a double tap
+    const warned=Date.now()-paidWarnedAt<60000;
     checkoutBusy=true; toast('Checking your account…');
-    await refreshCredits();
+    await Promise.race([refreshCredits(), new Promise(r=>setTimeout(r,5000))]);
     checkoutBusy=false;
     if(hasUnlimited||userCredits>0){ setUnlockLabel(); toast('Your credits are here. No need to buy again.'); return; }
-    if(!confirm('If you just paid, it can take a few minutes to show up here, and a new checkout would charge you again.\n\nStart a new checkout anyway?')) return;
+    if(!warned){
+      // From a ?buy= link there's no plan button on screen to tap again
+      if(!srcBtn && currentScreen!=='buy') openBuy();
+      paidWarnedAt=Date.now();
+      toast('If you just paid, it can take a few minutes to show up, and a new checkout would charge you again. Tap the plan again to check out anyway.',10000);
+      return;
+    }
   }
   if(IN_APP && !cardHere){ iabPayPrompt(bundleType,srcBtn); return; }
   // The pack is for one car, so the server needs to know which
@@ -4100,8 +4117,9 @@ async function purchaseBundle(bundleType, srcBtn, cardHere){
     const unsub=auth.onAuthStateChanged(()=>{ done(true); setTimeout(()=>unsub()); });
     setTimeout(()=>done(false),3000);
   });
-  // A guest who paid: load the balance and unlocked cars first, for goToGuestReport's check
-  if(authKnown && guestUser){ await refreshCredits(); await loadUnlocked(); }
+  // An anonymous account may hold a paid credit: read the balance and unlocked cars alongside the
+  // grade (never holding it up), and give goToGuestReport up to 3 s to get them
+  if(authKnown && guestUser) guestReads=Promise.race([Promise.all([refreshCredits(),loadUnlocked()]), new Promise(r=>setTimeout(r,3000))]);
   await checkGrade();
   if(authKnown && currentResult?.grade && guestFreeAvailable()) goToGuestReport('home_hero');
   startHandoffCheckout(q.get('buy'));
@@ -4127,11 +4145,13 @@ async function startHandoffCheckout(bundle,src){
   history.replaceState(null,'',location.pathname);
   startHandoffCheckout(q.get('buy'),q.get('src'));
 })();
-function toast(msg){
+let toastTimer;
+function toast(msg,ms){
   const t=document.getElementById('toast');
   t.textContent=msg;
   t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'),2000);
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),ms||2000);
 }
 function tab(btn,id){
   const group=btn.closest('.segment');
